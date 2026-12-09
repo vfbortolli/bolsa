@@ -34,6 +34,10 @@ class AuthTest(unittest.TestCase):
         response = self.client.get("/api/search?q=a", headers={"Authorization": basic("admin", "teste")})
         self.assertEqual(response.status_code, 200)
 
+    def test_healthz_sem_credencial(self):
+        response = self.client.get("/healthz")
+        self.assertEqual(response.status_code, 200)
+
     @patch("app.APP_PASSWORD", "")
     def test_sem_senha_configurada(self):
         response = self.client.get("/api/search?q=a", headers={"Authorization": basic("admin", "")})

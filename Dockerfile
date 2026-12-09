@@ -16,4 +16,5 @@ USER appuser
 
 EXPOSE 5000
 
-CMD ["gunicorn", "-b", "0.0.0.0:5000", "-w", "2", "--timeout", "60", "app:app"]
+# O Render define PORT; localmente usa 5000.
+CMD ["sh", "-c", "exec gunicorn -b 0.0.0.0:${PORT:-5000} -w 2 --timeout 120 app:app"]

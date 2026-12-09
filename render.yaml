@@ -1,0 +1,15 @@
+services:
+  - type: web
+    name: bolsa
+    runtime: docker
+    plan: free
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /healthz
+    envVars:
+      - key: APP_USER
+        value: admin
+      # Valores secretos: o Render pede no painel ao criar o serviço.
+      - key: APP_PASSWORD
+        sync: false
+      - key: BRAPI_API_KEY
+        sync: false

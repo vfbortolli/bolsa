@@ -23,8 +23,15 @@ app = Flask(__name__)
 app.config["MAX_CONTENT_LENGTH"] = 16 * 1024 * 1024
 
 
+@app.get("/healthz")
+def healthz():
+    return "ok"
+
+
 @app.before_request
 def exigir_autenticacao():
+    if request.path == "/healthz":
+        return None
     if not APP_PASSWORD:
         return jsonify({"error": "Configure APP_PASSWORD para usar a aplicação."}), 503
 

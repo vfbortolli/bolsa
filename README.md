@@ -30,6 +30,8 @@ docker build -t bolsa .
 docker run -p 5000:5000 -e BRAPI_API_KEY -e APP_PASSWORD bolsa
 ```
 
+Publicar no Render: em render.com, escolha **New → Blueprint**, conecte este repositório e informe `APP_PASSWORD` e `BRAPI_API_KEY` quando solicitado. O `render.yaml` cria o serviço com o `Dockerfile`. No plano gratuito o serviço hiberna sem uso, e o primeiro acesso depois disso pode levar cerca de um minuto. A rota `/healthz` fica sem senha apenas para a verificação de saúde do Render e não expõe dados.
+
 Testes do servidor: `.\.venv\Scripts\python.exe -m unittest`, dentro de `servidor/`.
 
 ## Uso
