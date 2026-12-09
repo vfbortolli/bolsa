@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#121214">
+    <title>Histórico e notas XP | Bolsa</title>
+    <link rel="stylesheet" href="calculadora.css">
+    <link rel="stylesheet" href="carteira-dashboard.css">
+    <script defer src="apuracao.js"></script>
+    <script defer src="historico.js"></script>
+</head>
+<body>
+    <main class="container portfolio">
+        <nav class="site-nav" aria-label="Navegação principal">
+            <a href="index.html">Início</a>
+            <a href="carteira.html">Carteira</a>
+            <a href="historico.html" aria-current="page">Histórico e notas</a>
+            <a href="calculadora.html">Calculadora</a>
+        </nav>
+        <header class="portfolio-header">
+            <div>
+                <p class="eyebrow">Suas operações</p>
+                <h1>Histórico e notas XP</h1>
+                <p class="intro-copy">Datas e preços negociados, extraídos das suas notas de corretagem.</p>
+            </div>
+        </header>
+        <section class="notes-panel" aria-labelledby="notes-title">
+            <h2 id="notes-title">Cálculo pelas notas da XP</h2>
+            <p>Selecione a pasta com as notas em PDF. Compras, vendas e custos são considerados no cálculo do preço médio. Os arquivos são processados pelo servidor e não são armazenados.</p>
+            <form id="form-notas" class="notas-upload">
+                <label for="arquivos-notas">Pasta com notas de corretagem</label>
+                <input id="arquivos-notas" name="notas" type="file" accept=".pdf,application/pdf" webkitdirectory directory multiple required>
+                <p class="help-text">Selecione todo o histórico disponível: após confirmação, a importação substitui a carteira e o histórico salvos neste navegador. Notas duplicadas, protegidas por senha ou com operações não reconhecidas serão rejeitadas.</p>
+                <button id="calcular-notas" type="submit">Calcular carteira pelas notas</button>
+                <p id="status-notas" class="notes-status" role="status" aria-live="polite"></p>
+            </form>
+        </section>
+        <details class="notes-panel tax-panel">
+            <summary class="panel-toggle"><h2>Estimativa mensal de IR</h2></summary>
+            <p>Operações comuns à vista de ações, FIIs e ETFs de ações. Não apura day trade, opções, BDRs ou ETFs de renda fixa; selecione “Outro / não abrangido” para esses ativos. Valores são apenas uma estimativa, não uma DARF oficial.</p>
+            <p>Os custos importados são estimados pela liquidação e podem incluir IR retido. Confira as notas e corrija os resultados abaixo para evitar dedução dupla. Confira o PM e inclua operações de todas as corretoras, eventos societários e saldos anteriores.</p>
+            <form id="form-apuracao">
+                <div class="tax-fields">
+                    <div><label for="mes-apuracao">Mês de apuração</label><input id="mes-apuracao" type="month" required></div>
+                </div>
+                <p id="status-classificacao" role="status" aria-live="polite"></p>
+                <div id="tipos-fiscais" class="tax-types"></div>
+                <h3>Ajustes manuais do mês</h3>
+                <p>Informe resultados líquidos externos e correções aos resultados das notas como valores positivos ou negativos. Inclua também o valor bruto de vendas de ações externas no mês, sem repetir operações importadas.</p>
+                <div class="tax-fields">
+                    <div><label for="vendas-externas">Vendas externas de ações (R$)</label><input id="vendas-externas" type="number" step="0.01" min="0" value="0" required></div>
+                    <div><label for="ajuste-acoes">Resultado externo / correção de ações (R$)</label><input id="ajuste-acoes" type="number" step="0.01" value="0" required></div>
+                    <div><label for="ajuste-etf">Resultado externo / correção de ETF de ações (R$)</label><input id="ajuste-etf" type="number" step="0.01" value="0" required></div>
+                    <div><label for="ajuste-fii">Resultado externo / correção de FII (R$)</label><input id="ajuste-fii" type="number" step="0.01" value="0" required></div>
+                    <div><label for="perdas-comuns">Prejuízo anterior de operações comuns (R$)</label><input id="perdas-comuns" type="number" min="0" step="0.01" value="0" required></div>
+                    <div><label for="perdas-fii">Prejuízo anterior de FII (R$)</label><input id="perdas-fii" type="number" min="0" step="0.01" value="0" required></div>
+                    <div><label for="irrf">IRRF disponível para compensação (R$)</label><input id="irrf" type="number" min="0" step="0.01" value="0" required></div>
+                    <div><label for="imposto-pendente">Imposto anterior acumulado inferior a R$ 10 (R$)</label><input id="imposto-pendente" type="number" min="0" max="9.99" step="0.01" value="0" required></div>
+                </div>
+                <label class="tax-confirm"><input id="confirmacao-fiscal" type="checkbox" required> Conferi as classificações, os custos, o histórico e os ajustes; sei que operações não abrangidas exigem apuração separada.</label>
+                <button type="submit">Calcular estimativa</button>
+            </form>
+            <p id="erro-apuracao" class="simulation-error" role="alert" hidden></p>
+            <div id="resultado-apuracao" class="simulation-result" aria-live="polite" hidden>
+                <h3>Resultado estimado</h3>
+                <dl id="resumo-apuracao"></dl>
+                <p>Não gera DARF nem calcula juros, multa, vencimento ou imposto de operações não abrangidas. Confirme com a <a href="https://www.gov.br/receitafederal/pt-br/assuntos/meu-imposto-de-renda/pagamento/renda-variavel" target="_blank" rel="noopener noreferrer">Receita Federal</a> ou profissional habilitado antes de pagar.</p>
+            </div>
+        </details>
+        <section class="holdings-panel history-panel" aria-labelledby="history-title">
+            <div class="section-heading">
+                <div>
+                    <h2 id="history-title">Histórico de operações</h2>
+                    <p>Preço unitário negociado, sem custos; os custos rateados aparecem separadamente.</p>
+                </div>
+                <div class="history-filters">
+                    <div><label for="filtro-ativo">Ativo</label><select id="filtro-ativo"><option value="">Todos</option></select></div>
+                    <div><label for="filtro-operacao">Operação</label><select id="filtro-operacao"><option value="">Todas</option><option value="C">Compras</option><option value="V">Vendas</option></select></div>
+                </div>
+            </div>
+            <div class="table-wrap">
+                <table>
+                    <thead><tr><th scope="col">Data</th><th scope="col">Ativo</th><th scope="col">Operação</th><th scope="col">Quantidade</th><th scope="col">Preço unitário</th><th scope="col">Valor negociado</th><th scope="col">Custos rateados</th></tr></thead>
+                    <tbody id="lista-historico"></tbody>
+                </table>
+                <p id="historico-vazio" class="empty-state" hidden></p>
+            </div>
+            <figure id="painel-grafico-historico" class="history-chart" aria-labelledby="grafico-historico-titulo" hidden>
+                <h3 id="grafico-historico-titulo">Linha do tempo de compra e venda</h3>
+                <p id="grafico-historico-descricao" class="help-text"></p>
+                <p id="grafico-historico-vazio" class="empty-state" hidden>Nenhuma operação corresponde aos filtros.</p>
+                <div id="area-grafico-historico" hidden>
+                    <svg id="grafico-historico" role="img" aria-labelledby="grafico-historico-titulo grafico-historico-descricao" viewBox="0 0 800 320"></svg>
+                </div>
+                <figcaption class="history-chart-legend">
+                    <span><i class="history-chart-marker buy" aria-hidden="true"></i> Compra</span>
+                    <span><i class="history-chart-marker sell" aria-hidden="true"></i> Venda</span>
+                    <span>Os pontos mostram preços negociados, não cotações contínuas.</span>
+                </figcaption>
+            </figure>
+            <p id="erro-historico" class="simulation-error" role="alert" hidden></p>
+        </section>
+        <p class="privacy-note">O histórico reflete somente as notas importadas; transferências e eventos societários fora delas não são considerados. Dados importados anteriormente precisam ser reprocessados para gerar o histórico.</p>
+    </main>
+</body>
+</html>

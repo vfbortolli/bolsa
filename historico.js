@@ -1,0 +1,442 @@
+"use strict";
+
+(function () {
+    const STORAGE_KEY = "calculadora-covered-call-carteira-v1";
+    const HISTORY_KEY = "calculadora-covered-call-historico-v1";
+    const TYPES_KEY = "calculadora-covered-call-tipos-fiscais-v1";
+    const form = document.getElementById("form-notas");
+    const arquivosNotas = document.getElementById("arquivos-notas");
+    const botao = document.getElementById("calcular-notas");
+    const status = document.getElementById("status-notas");
+    const lista = document.getElementById("lista-historico");
+    const vazio = document.getElementById("historico-vazio");
+    const erro = document.getElementById("erro-historico");
+    const filtroAtivo = document.getElementById("filtro-ativo");
+    const filtroOperacao = document.getElementById("filtro-operacao");
+    const painelGrafico = document.getElementById("painel-grafico-historico");
+    const descricaoGrafico = document.getElementById("grafico-historico-descricao");
+    const vazioGrafico = document.getElementById("grafico-historico-vazio");
+    const areaGrafico = document.getElementById("area-grafico-historico");
+    const grafico = document.getElementById("grafico-historico");
+    const tiposFiscais = document.getElementById("tipos-fiscais");
+    const statusClassificacao = document.getElementById("status-classificacao");
+    const formApuracao = document.getElementById("form-apuracao");
+    const erroApuracao = document.getElementById("erro-apuracao");
+    const resultadoApuracao = document.getElementById("resultado-apuracao");
+    let historico = [];
+    let tiposManuais = new Map();
+    let catalogo = new Map();
+    let consultaCatalogo;
+    let erroTipos = "";
+
+    function carregarTiposManuais() {
+        try {
+            const salvo = window.localStorage.getItem(TYPES_KEY);
+            const dados = salvo === null ? {} : JSON.parse(salvo);
+            if (!dados || Array.isArray(dados) || typeof dados !== "object"
+                || !Object.entries(dados).every(([ticker, tipo]) =>
+                    /^[A-Z0-9]{4,12}$/.test(ticker) && ["acao", "fii", "etf", "outro"].includes(tipo)
+                )) throw new TypeError("As classificações salvas são inválidas.");
+            tiposManuais = new Map(Object.entries(dados));
+            erroTipos = "";
+        } catch (falha) {
+            erroTipos = `Não foi possível carregar as classificações salvas: ${falha.message}`;
+            statusClassificacao.textContent = erroTipos;
+        }
+    }
+
+    async function consultarCatalogo() {
+        if (!historico.length || consultaCatalogo) return;
+        if (window.location.protocol === "file:") {
+            statusClassificacao.textContent = `${erroTipos} Abra pelo servidor Flask para classificar automaticamente; você também pode selecionar os tipos manualmente.`.trim();
+            return;
+        }
+        statusClassificacao.textContent = `${erroTipos} Consultando catálogo público de ativos...`.trim();
+        consultaCatalogo = fetch("/api/carteira/tipos", { cache: "no-store" });
+        try {
+            const resposta = await consultaCatalogo;
+            const dados = await resposta.json();
+            if (!resposta.ok) throw new Error(dados.error || "Não foi possível consultar o catálogo.");
+            if (!Array.isArray(dados.assets) || !dados.assets.every((item) =>
+                item && typeof item.symbol === "string" && /^[A-Z0-9]{4,12}$/.test(item.symbol)
+                && ["acao", "fii", "etf", "outro"].includes(item.type)
+            )) throw new Error("O catálogo de ativos é inválido.");
+            catalogo = new Map(dados.assets.map((item) => [item.symbol, item.type]));
+            atualizarTiposFiscais();
+            statusClassificacao.textContent = `${erroTipos} Tipos sugeridos pelo catálogo atual da brapi. Confirme ETFs, ativos não encontrados e demais classificações antes de calcular.`.trim();
+        } catch (falha) {
+            statusClassificacao.textContent = `${erroTipos} Não foi possível consultar o catálogo: ${falha.message} Classifique os ativos manualmente.`.trim();
+        } finally {
+            consultaCatalogo = null;
+        }
+    }
+
+    function validarHistorico(operacoes) {
+        if (!Array.isArray(operacoes) || !operacoes.every((item) =>
+            item && typeof item.ticker === "string" && /^[A-Z0-9]{4,12}$/.test(item.ticker)
+            && typeof item.date === "string" && /^\d{4}-\d{2}-\d{2}$/.test(item.date)
+            && Number.isFinite(Date.parse(`${item.date}T00:00:00Z`))
+            && new Date(`${item.date}T00:00:00Z`).toISOString().slice(0, 10) === item.date
+            && (item.side === "C" || item.side === "V")
+            && Number.isInteger(item.quantity) && item.quantity > 0
+            && Number.isFinite(item.price) && item.price > 0
+            && Number.isFinite(item.value) && item.value > 0
+            && Number.isFinite(item.fees) && item.fees >= 0
+        )) throw new TypeError("O formato do histórico de operações é inválido.");
+        return operacoes;
+    }
+
+    function formatarMoeda(valor, casas = 2) {
+        return valor.toLocaleString("pt-BR", {
+            style: "currency", currency: "BRL", minimumFractionDigits: 2, maximumFractionDigits: casas
+        });
+    }
+
+    function criarElementoSvg(nome, atributos = {}, texto) {
+        const elemento = document.createElementNS("http://www.w3.org/2000/svg", nome);
+        Object.entries(atributos).forEach(([chave, valor]) => elemento.setAttribute(chave, String(valor)));
+        if (texto !== undefined) elemento.textContent = texto;
+        return elemento;
+    }
+
+    function renderizarGrafico(operacoes) {
+        const ticker = filtroAtivo.value;
+        painelGrafico.hidden = !ticker;
+        grafico.replaceChildren();
+        areaGrafico.hidden = !ticker || operacoes.length === 0;
+        vazioGrafico.hidden = !ticker || operacoes.length > 0;
+        if (!ticker) return;
+
+        descricaoGrafico.textContent = `Preços unitários negociados de ${ticker}; a linha conecta as operações em ordem cronológica.`;
+        if (!operacoes.length) return;
+
+        const largura = 800;
+        const altura = 320;
+        const margem = { topo: 22, direita: 24, inferior: 48, esquerda: 84 };
+        const esquerda = margem.esquerda;
+        const direita = largura - margem.direita;
+        const topo = margem.topo;
+        const inferior = altura - margem.inferior;
+        const larguraPlot = direita - esquerda;
+        const alturaPlot = inferior - topo;
+        const ordenadas = operacoes.map((item, indice) => ({ ...item, indice }))
+            .sort((a, b) => a.date.localeCompare(b.date) || a.indice - b.indice);
+        const datas = ordenadas.map((item) => Date.parse(`${item.date}T00:00:00Z`));
+        const menorData = datas[0];
+        const maiorData = datas[datas.length - 1];
+        const precos = ordenadas.map((item) => item.price);
+        const menorPreco = Math.min(...precos);
+        const maiorPreco = Math.max(...precos);
+        const folgaPreco = Math.max((maiorPreco - menorPreco) * 0.12, maiorPreco * 0.04, 0.01);
+        const minimoY = Math.max(0, menorPreco - folgaPreco);
+        const maximoY = maiorPreco + folgaPreco;
+        const posicaoX = (data) => menorData === maiorData
+            ? esquerda + larguraPlot / 2
+            : esquerda + (data - menorData) / (maiorData - menorData) * larguraPlot;
+        const posicaoY = (preco) => inferior - (preco - minimoY) / (maximoY - minimoY) * alturaPlot;
+        const pontos = ordenadas.map((item, indice) => ({
+            ...item,
+            x: posicaoX(datas[indice]),
+            y: posicaoY(item.price)
+        }));
+
+        if (menorData === maiorData && pontos.length > 1) {
+            const espacamento = Math.min(8, 44 / (pontos.length - 1));
+            pontos.forEach((ponto, indice) => {
+                ponto.x += (indice - (pontos.length - 1) / 2) * espacamento;
+            });
+        }
+
+        for (let indice = 0; indice <= 4; indice += 1) {
+            const preco = minimoY + (maximoY - minimoY) * indice / 4;
+            const y = posicaoY(preco);
+            grafico.appendChild(criarElementoSvg("line", {
+                x1: esquerda, x2: direita, y1: y, y2: y, class: "history-chart-grid"
+            }));
+            grafico.appendChild(criarElementoSvg("text", {
+                x: esquerda - 12, y: y + 4, class: "history-chart-label", "text-anchor": "end"
+            }, formatarMoeda(preco)));
+        }
+
+        const datasUnicas = [...new Set(ordenadas.map((item) => item.date))];
+        const indicesDatas = datasUnicas.length > 2
+            ? [0, Math.floor((datasUnicas.length - 1) / 2), datasUnicas.length - 1]
+            : datasUnicas.map((_, indice) => indice);
+        indicesDatas.forEach((indice) => {
+            const data = datasUnicas[indice];
+            const x = posicaoX(Date.parse(`${data}T00:00:00Z`));
+            grafico.appendChild(criarElementoSvg("line", {
+                x1: x, x2: x, y1: topo, y2: inferior, class: "history-chart-grid vertical"
+            }));
+            grafico.appendChild(criarElementoSvg("text", {
+                x, y: inferior + 24, class: "history-chart-label", "text-anchor": "middle"
+            }, data.split("-").reverse().slice(0, 2).join("/")));
+        });
+
+        grafico.appendChild(criarElementoSvg("path", {
+            d: pontos.map((ponto, indice) => `${indice ? "L" : "M"} ${ponto.x} ${ponto.y}`).join(" "),
+            class: "history-chart-line"
+        }));
+        pontos.forEach((ponto) => {
+            const data = ponto.date.split("-").reverse().join("/");
+            const lado = ponto.side === "C" ? "Compra" : "Venda";
+            const detalhe = `${data} · ${lado} · ${formatarMoeda(ponto.price, 4)} · ${ponto.quantity.toLocaleString("pt-BR")} unidades`;
+            const marcador = ponto.side === "C"
+                ? criarElementoSvg("circle", {
+                    cx: ponto.x, cy: ponto.y, r: 6, class: "history-chart-point buy"
+                })
+                : criarElementoSvg("rect", {
+                    x: ponto.x - 5, y: ponto.y - 5, width: 10, height: 10, class: "history-chart-point sell"
+                });
+            marcador.appendChild(criarElementoSvg("title", {}, detalhe));
+            grafico.appendChild(marcador);
+        });
+    }
+
+    function atualizarFiltro() {
+        const selecionado = filtroAtivo.value;
+        filtroAtivo.replaceChildren(new Option("Todos", ""));
+        [...new Set(historico.map((item) => item.ticker))].sort().forEach((ticker) => {
+            filtroAtivo.add(new Option(ticker, ticker));
+        });
+        if ([...filtroAtivo.options].some((opcao) => opcao.value === selecionado)) {
+            filtroAtivo.value = selecionado;
+        }
+    }
+
+    function atualizarTiposFiscais() {
+        tiposFiscais.replaceChildren();
+        const titulo = document.createElement("h3");
+        titulo.textContent = "Tipos dos ativos";
+        tiposFiscais.appendChild(titulo);
+        const campos = document.createElement("div");
+        campos.className = "tax-fields";
+        [...new Set(historico.map((item) => item.ticker))].sort().forEach((ticker) => {
+            const grupo = document.createElement("div");
+            const label = document.createElement("label");
+            const select = document.createElement("select");
+            select.id = `tipo-fiscal-${ticker}`;
+            select.name = ticker;
+            select.required = true;
+            label.htmlFor = select.id;
+            label.textContent = ticker;
+            select.add(new Option("Selecione", ""));
+            select.add(new Option("Ação", "acao"));
+            select.add(new Option("ETF de ações", "etf"));
+            select.add(new Option("FII", "fii"));
+            select.add(new Option("Outro / não abrangido", "outro"));
+            const tipoCatalogo = catalogo.get(ticker);
+            select.value = tiposManuais.get(ticker) || (tipoCatalogo === "etf" ? "" : tipoCatalogo || "");
+            const origem = document.createElement("p");
+            origem.className = "tax-type-origin";
+            origem.textContent = tiposManuais.has(ticker) ? "Classificação salva neste navegador."
+                : tipoCatalogo === "etf" ? "ETF encontrado: confirme se é ETF de ações."
+                : tipoCatalogo ? "Sugestão do catálogo atual da brapi; confira."
+                : "Tipo não identificado; selecione manualmente.";
+            select.addEventListener("change", () => {
+                if (select.value) tiposManuais.set(ticker, select.value);
+                else tiposManuais.delete(ticker);
+                try {
+                    window.localStorage.setItem(TYPES_KEY, JSON.stringify(Object.fromEntries(tiposManuais)));
+                    erroTipos = "";
+                    origem.textContent = select.value ? "Classificação salva neste navegador." : "Tipo não selecionado.";
+                } catch (falha) {
+                    erroTipos = `Não foi possível salvar as classificações: ${falha.message}`;
+                    statusClassificacao.textContent = erroTipos;
+                    origem.textContent = "Alteração não salva; confira novamente ao recarregar.";
+                }
+            });
+            grupo.append(label, select, origem);
+            campos.appendChild(grupo);
+        });
+        tiposFiscais.appendChild(campos);
+        resultadoApuracao.hidden = true;
+    }
+
+    formApuracao.addEventListener("input", () => {
+        resultadoApuracao.hidden = true;
+        erroApuracao.hidden = true;
+    });
+
+    formApuracao.addEventListener("submit", (event) => {
+        event.preventDefault();
+        erroApuracao.hidden = true;
+        resultadoApuracao.hidden = true;
+        try {
+            const tipos = Object.fromEntries([...tiposFiscais.querySelectorAll("select")].map((select) => [select.name, select.value]));
+            const numero = (id) => document.getElementById(id).valueAsNumber;
+            const resultado = Apuracao.calcular({
+                trades: historico, tipos, mes: document.getElementById("mes-apuracao").value,
+                vendasExternas: numero("vendas-externas"),
+                ajusteAcoes: numero("ajuste-acoes"), ajusteEtf: numero("ajuste-etf"), ajusteFii: numero("ajuste-fii"),
+                perdasComuns: numero("perdas-comuns"), perdasFii: numero("perdas-fii"),
+                irrf: numero("irrf"), impostoPendente: numero("imposto-pendente")
+            });
+            const itens = [
+                ["Vendas de ações", resultado.vendasAcoes],
+                ["Resultado de ações", resultado.resultados.acao],
+                ["Resultado de ETFs de ações", resultado.resultados.etf],
+                ["Resultado de FIIs", resultado.resultados.fii],
+                ["Ganho isento em ações", resultado.ganhoIsento],
+                ["Base tributável de operações comuns", resultado.baseComum],
+                ["Base tributável de FIIs", resultado.baseFii],
+                ["Imposto antes do IRRF", resultado.impostoBruto],
+                ["IRRF utilizado", resultado.irrfUsado],
+                ["Imposto estimado do mês", resultado.impostoMes],
+                ["Total com imposto anterior", resultado.total],
+                ["Prejuízo comum restante", resultado.perdasComunsRestantes],
+                ["Prejuízo de FII restante", resultado.perdasFiiRestantes]
+            ];
+            const resumo = document.getElementById("resumo-apuracao");
+            resumo.replaceChildren();
+            itens.forEach(([nome, valor]) => {
+                const grupo = document.createElement("div");
+                const termo = document.createElement("dt");
+                const detalhe = document.createElement("dd");
+                termo.textContent = nome;
+                detalhe.textContent = formatarMoeda(valor);
+                grupo.append(termo, detalhe);
+                resumo.appendChild(grupo);
+            });
+            const situacao = document.createElement("p");
+            situacao.className = "tax-situation";
+            situacao.textContent = resultado.total >= 10
+                ? "Estimativa: há valor para recolher (DARF 6015)."
+                : resultado.total > 0
+                    ? "Estimativa inferior a R$ 10: acumule para o próximo período."
+                    : "Estimativa: sem imposto a recolher nas operações abrangidas.";
+            resumo.appendChild(situacao);
+            resultadoApuracao.hidden = false;
+        } catch (falha) {
+            erroApuracao.textContent = falha.message;
+            erroApuracao.hidden = false;
+        }
+    });
+
+    function renderizar() {
+        const exibidas = historico.filter((item) =>
+            (!filtroAtivo.value || item.ticker === filtroAtivo.value)
+            && (!filtroOperacao.value || item.side === filtroOperacao.value)
+        ).slice().reverse();
+        lista.replaceChildren();
+        exibidas.forEach((item) => {
+            const linha = document.createElement("tr");
+            [
+                item.date.split("-").reverse().join("/"),
+                item.ticker,
+                item.side === "C" ? "Compra" : "Venda",
+                item.quantity.toLocaleString("pt-BR"),
+                formatarMoeda(item.price, 4),
+                formatarMoeda(item.value),
+                formatarMoeda(item.fees, 4)
+            ].forEach((valor) => {
+                const celula = document.createElement("td");
+                celula.textContent = valor;
+                linha.appendChild(celula);
+            });
+            lista.appendChild(linha);
+        });
+        vazio.hidden = exibidas.length > 0;
+        vazio.textContent = historico.length
+            ? "Nenhuma operação corresponde aos filtros."
+            : "Ainda não há histórico. Importe suas notas XP para visualizar as operações.";
+        renderizarGrafico(exibidas);
+    }
+
+    function carregarHistorico() {
+        try {
+            const salvo = window.localStorage.getItem(HISTORY_KEY);
+            historico = salvo === null ? [] : validarHistorico(JSON.parse(salvo));
+            erro.hidden = true;
+            atualizarFiltro();
+            atualizarTiposFiscais();
+            renderizar();
+            consultarCatalogo();
+        } catch (falha) {
+            erro.textContent = `Não foi possível carregar o histórico: ${falha.message}`;
+            erro.hidden = false;
+        }
+    }
+
+    form.addEventListener("submit", async (event) => {
+        event.preventDefault();
+        const arquivos = Array.from(arquivosNotas.files);
+        if (!arquivos.length) {
+            status.textContent = "Selecione a pasta que contém os PDFs.";
+            status.classList.add("error");
+            return;
+        }
+        if (window.location.protocol === "file:") {
+            status.textContent = "Abra esta tela pelo servidor Flask para processar as notas.";
+            status.classList.add("error");
+            return;
+        }
+        const dados = new FormData();
+        arquivos.forEach((arquivo) => dados.append("notas", arquivo, arquivo.name));
+        botao.disabled = true;
+        status.classList.remove("error");
+        status.textContent = `Processando ${arquivos.length} arquivo(s)...`;
+        try {
+            const resposta = await fetch("/api/carteira/notas", { method: "POST", body: dados });
+            const resultado = await resposta.json();
+            if (!resposta.ok) throw new Error(resultado.error || "Não foi possível processar as notas.");
+            const operacoes = validarHistorico(resultado.trades);
+            if (
+                !operacoes.length || !Array.isArray(resultado.positions)
+                || !resultado.positions.every((posicao) =>
+                    posicao && typeof posicao.ativo === "string" && /^[A-Z0-9]{4,12}$/.test(posicao.ativo)
+                    && Number.isFinite(posicao.precoMedio) && posicao.precoMedio > 0
+                    && Number.isFinite(posicao.quantidade) && posicao.quantidade > 0
+                )
+                || !Number.isInteger(resultado.notesCount) || resultado.notesCount <= 0
+                || !Number.isFinite(resultado.purchaseFees) || resultado.purchaseFees < 0
+            ) {
+                throw new Error("A resposta do processamento das notas é inválida.");
+            }
+            if (!window.confirm(
+                `Foram calculadas ${resultado.positions.length} posições e ${operacoes.length} operações em ${resultado.notesCount} nota(s). ` +
+                "Isso vai substituir a carteira e o histórico salvos neste navegador. Deseja continuar?"
+            )) {
+                status.textContent = "Importação cancelada; a carteira e o histórico foram mantidos.";
+                return;
+            }
+            const historicoAnterior = window.localStorage.getItem(HISTORY_KEY);
+            window.localStorage.setItem(HISTORY_KEY, JSON.stringify(operacoes));
+            try {
+                window.localStorage.setItem(STORAGE_KEY, JSON.stringify(resultado.positions));
+            } catch (falha) {
+                try {
+                    if (historicoAnterior === null) window.localStorage.removeItem(HISTORY_KEY);
+                    else window.localStorage.setItem(HISTORY_KEY, historicoAnterior);
+                } catch (restauracao) {
+                    throw new Error(`Não foi possível salvar a carteira nem restaurar o histórico: ${falha.message}; ${restauracao.message}`);
+                }
+                throw falha;
+            }
+            historico = operacoes;
+            erro.hidden = true;
+            atualizarFiltro();
+            atualizarTiposFiscais();
+            renderizar();
+            consultarCatalogo();
+            status.textContent = `${resultado.notesCount} nota(s), ${operacoes.length} operação(ões) e ${resultado.positions.length} posição(ões) importadas. Custos das compras rateados: ${formatarMoeda(resultado.purchaseFees)}.`;
+        } catch (falha) {
+            status.textContent = `Não foi possível importar as notas: ${falha.message}`;
+            status.classList.add("error");
+        } finally {
+            botao.disabled = false;
+        }
+    });
+
+    filtroAtivo.addEventListener("change", renderizar);
+    filtroOperacao.addEventListener("change", renderizar);
+    window.addEventListener("storage", (event) => {
+        if (event.key === HISTORY_KEY) carregarHistorico();
+        if (event.key === TYPES_KEY) {
+            carregarTiposManuais();
+            atualizarTiposFiscais();
+        }
+    });
+    carregarTiposManuais();
+    carregarHistorico();
+}());

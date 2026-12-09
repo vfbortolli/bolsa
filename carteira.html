@@ -1,0 +1,168 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#121214">
+    <title>Minha carteira | Bolsa</title>
+    <link rel="stylesheet" href="calculadora.css">
+    <link rel="stylesheet" href="carteira-dashboard.css">
+    <script defer src="calculos.js"></script>
+    <script defer src="carteira-dashboard.js"></script>
+</head>
+<body>
+    <main class="container portfolio">
+        <nav class="site-nav" aria-label="Navegação principal">
+            <a href="index.html">Início</a>
+            <a href="carteira.html" aria-current="page">Carteira</a>
+            <a href="historico.html">Histórico e notas</a>
+            <a href="calculadora.html">Calculadora</a>
+        </nav>
+        <header class="portfolio-header">
+            <div>
+                <p class="eyebrow">Acompanhamento</p>
+                <h1>Minha carteira</h1>
+                <p class="intro-copy">Ações, FIIs e seus preços médios em um só lugar.</p>
+            </div>
+            <a class="back-link" href="calculadora.html">Calculadora de opções</a>
+        </header>
+
+        <section class="summary" aria-label="Resumo da carteira">
+            <article class="summary-card">
+                <span class="summary-label">Ativos cadastrados</span>
+                <strong id="total-ativos">0</strong>
+            </article>
+            <article class="summary-card">
+                <span class="summary-label">Ações</span>
+                <strong id="total-acoes">0</strong>
+            </article>
+            <article class="summary-card">
+                <span class="summary-label">FIIs / ETFs</span>
+                <strong id="total-fundos">0</strong>
+            </article>
+        </section>
+
+        <section class="holdings-panel" aria-labelledby="holdings-title">
+            <div class="section-heading">
+                <div>
+                    <h2 id="holdings-title">Posições</h2>
+                    <p>Valores sincronizados com a carteira salva neste navegador. Clique em um ativo com cotação para simular.</p>
+                </div>
+                <div class="quote-actions">
+                    <button id="consultar-cotacoes" type="button">Consultar cotações</button>
+                    <a class="text-link" href="calculadora.html">Editar carteira</a>
+                </div>
+            </div>
+            <p id="status-cotacoes" class="quote-status" role="status" aria-live="polite"></p>
+            <div class="holdings-filters" aria-label="Filtros de posições">
+                <div>
+                    <label for="filtro-ativo">Ativo</label>
+                    <input id="filtro-ativo" type="search" placeholder="Buscar ativo" autocomplete="off">
+                </div>
+                <div>
+                    <label for="filtro-tipo">Tipo</label>
+                    <select id="filtro-tipo">
+                        <option value="">Todos os tipos</option>
+                        <option value="Ação">Ação</option>
+                        <option value="FII / ETF">FII / ETF</option>
+                        <option value="Outro">Outro</option>
+                    </select>
+                </div>
+                <div>
+                    <label for="filtro-resultado">Resultado</label>
+                    <select id="filtro-resultado">
+                        <option value="">Todos os resultados</option>
+                        <option value="positivo">Positivo</option>
+                        <option value="negativo">Negativo</option>
+                    </select>
+                </div>
+            </div>
+            <div class="table-wrap">
+                <table>
+                    <thead>
+                        <tr>
+                            <th scope="col">Ativo</th>
+                            <th scope="col">Tipo</th>
+                            <th scope="col">Quantidade</th>
+                            <th scope="col">Preço médio</th>
+                            <th scope="col">Última cotação</th>
+                            <th scope="col">Valor atual</th>
+                            <th scope="col">Resultado</th>
+                            <th scope="col">Horário da cotação</th>
+                            <th scope="col">Origem do PM</th>
+                        </tr>
+                    </thead>
+                    <tbody id="lista-posicoes"></tbody>
+                    <tfoot id="total-posicoes" hidden>
+                        <tr>
+                            <th scope="row" colspan="5">Total das posições exibidas</th>
+                            <td id="total-valor-atual"></td>
+                            <td id="total-resultado"></td>
+                            <td colspan="2"></td>
+                        </tr>
+                    </tfoot>
+                </table>
+                <p id="estado-vazio" class="empty-state" hidden>
+                    Sua carteira ainda está vazia. Cadastre ativos na calculadora ou importe um CSV.
+                </p>
+                <p id="sem-resultados" class="empty-state" hidden>Nenhuma posição encontrada para os filtros aplicados.</p>
+                <p id="total-incompleto" class="total-note" hidden>Os totais consideram apenas posições com cotação e quantidade informadas.</p>
+            </div>
+        </section>
+
+        <details id="painel-simulacao" class="simulation-panel" aria-labelledby="simulation-title">
+            <summary class="panel-toggle">
+                <div>
+                    <h2 id="simulation-title">Simular compra ou venda</h2>
+                    <p>Veja o efeito no PM sem alterar sua carteira salva.</p>
+                </div>
+            </summary>
+            <form id="form-simulacao">
+                <div class="simulation-fields">
+                    <div>
+                        <label for="ativo-simulacao">Ativo</label>
+                        <select id="ativo-simulacao" required></select>
+                    </div>
+                    <div>
+                        <label for="operacao-simulacao">Operação</label>
+                        <select id="operacao-simulacao">
+                            <option value="compra">Compra</option>
+                            <option value="venda">Venda</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label for="quantidade-simulacao">Quantidade</label>
+                        <input id="quantidade-simulacao" type="number" min="0.0001" step="any" required>
+                    </div>
+                    <div>
+                        <label for="preco-simulacao">Preço por unidade (R$)</label>
+                        <input id="preco-simulacao" type="number" min="0.0001" step="any" required>
+                    </div>
+                    <div id="custos-simulacao-group">
+                        <label for="custos-simulacao">Custos da compra (R$)</label>
+                        <input id="custos-simulacao" type="number" min="0" step="any" value="0">
+                    </div>
+                </div>
+                <p class="help-text">Na compra, o PM considera os custos informados. Na venda, o PM permanece; a quantidade é reduzida.</p>
+                <button id="botao-simulacao" type="submit">Simular operação</button>
+            </form>
+            <p id="sem-posicoes-simulacao" class="empty-state" hidden>
+                Para simular, informe a quantidade do ativo na carteira. Você pode editá-la na calculadora ou importá-la pelo CSV.
+            </p>
+            <div id="resultado-simulacao" class="simulation-result" aria-live="polite" hidden>
+                <h3>Resultado da simulação</h3>
+                <dl>
+                    <div><dt>Preço médio atual</dt><dd id="pm-atual-simulacao"></dd></div>
+                    <div><dt>Preço médio após operação</dt><dd id="pm-final-simulacao"></dd></div>
+                    <div><dt>Quantidade após operação</dt><dd id="quantidade-final-simulacao"></dd></div>
+                    <div><dt>Valor da operação</dt><dd id="valor-operacao-simulacao"></dd></div>
+                </dl>
+            </div>
+            <p id="erro-simulacao" class="simulation-error" role="alert" hidden></p>
+        </details>
+
+        <p id="erro-carteira" class="alert" role="alert" hidden></p>
+        <p class="privacy-note">Compras aumentam o custo total com os custos rateados por valor negociado; vendas reduzem a quantidade ao PM vigente. Transferências e eventos societários fora das notas não são considerados.</p>
+    </main>
+</body>
+</html>
