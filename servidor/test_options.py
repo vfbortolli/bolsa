@@ -95,7 +95,10 @@ class OptionsTest(unittest.TestCase):
         self.assertEqual(self.client.get("/api/options/chain?underlying=BBAS3&expirationDate=2026-12-18").status_code, 502)
 
     def test_calculator_assets_and_allowlist(self):
-        self.assertEqual(self.client.get("/").status_code, 200)
+        raiz = self.client.get("/")
+        self.assertEqual(raiz.status_code, 302)
+        self.assertTrue(raiz.headers["Location"].endswith("/bolsa/"))
+        self.assertEqual(self.client.get("/fiis/").status_code, 200)
         for path in (
             "/calculadora/",
             "/calculadora/app.js",

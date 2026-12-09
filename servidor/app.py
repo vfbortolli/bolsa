@@ -6,7 +6,7 @@ from datetime import date, datetime
 from pathlib import Path
 
 import requests
-from flask import Flask, abort, jsonify, render_template, request, send_from_directory
+from flask import Flask, abort, jsonify, redirect, render_template, request, send_from_directory
 from werkzeug.exceptions import RequestEntityTooLarge
 
 from carteira_notas import ErroNota, processar_notas_pdf
@@ -112,6 +112,11 @@ def resolve_symbol(value):
 
 @app.get("/")
 def index():
+    return redirect("/bolsa/")
+
+
+@app.get("/fiis/")
+def fiis():
     return render_template("index.html")
 
 
