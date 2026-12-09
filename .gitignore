@@ -9,3 +9,6 @@ __pycache__/
 # Segredos e configurações locais
 .env
 .claude/settings.local.json
+
+# Backups exportados pela aplicação
+bolsa-backup-*.json

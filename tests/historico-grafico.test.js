@@ -53,7 +53,7 @@ function iniciarHistorico(operacoes) {
         },
         addEventListener() {}
     };
-    const codigo = fs.readFileSync(path.join(__dirname, "..", "historico.js"), "utf8");
+    const codigo = fs.readFileSync(path.join(__dirname, "..", "web", "historico.js"), "utf8");
     vm.runInNewContext(codigo, { document, window, Option: Opcao });
     return (id) => document.getElementById(id);
 }

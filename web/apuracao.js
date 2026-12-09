@@ -22,6 +22,7 @@
         const posicoes = new Map();
         const resultados = { acao: ajusteAcoes, etf: ajusteEtf, fii: ajusteFii };
         let vendasAcoes = vendasExternas;
+        let irrfNotas = 0;
 
         for (const item of operacoes) {
             if (!["VISTA", "FRACIONARIO"].includes(item.market)) {
@@ -48,6 +49,7 @@
                 const custo = posicao.custo * item.quantity / posicao.quantidade;
                 if (item.date.slice(0, 7) === mes) {
                     resultados[tipo] += item.value - item.fees - custo;
+                    irrfNotas += item.irrf || 0;
                     if (tipo === "acao") vendasAcoes += item.value;
                 }
                 posicao.quantidade -= item.quantity;
@@ -61,11 +63,12 @@
         const baseFii = Math.max(0, resultados.fii - perdasFii);
         const arredondar = (valor) => Math.round((valor + Number.EPSILON) * 100) / 100;
         const impostoBruto = arredondar(baseComum * 0.15 + baseFii * 0.20);
-        const irrfUsado = Math.min(irrf, impostoBruto);
+        irrfNotas = arredondar(irrfNotas);
+        const irrfUsado = Math.min(arredondar(irrf + irrfNotas), impostoBruto);
         const impostoMes = arredondar(impostoBruto - irrfUsado);
         const total = arredondar(impostoMes + impostoPendente);
         return {
-            vendasAcoes, resultados, ganhoIsento, baseComum, baseFii, impostoBruto, irrfUsado, impostoMes, total,
+            vendasAcoes, resultados, ganhoIsento, baseComum, baseFii, impostoBruto, irrfNotas, irrfUsado, impostoMes, total,
             perdasComunsRestantes: Math.max(0, perdasComuns - resultadoComum),
             perdasFiiRestantes: Math.max(0, perdasFii - resultados.fii)
         };

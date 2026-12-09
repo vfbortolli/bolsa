@@ -2,7 +2,7 @@
 
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const { calcular } = require("../apuracao.js");
+const { calcular } = require("../web/apuracao.js");
 
 const trade = (date, ticker, side, quantity, price, fees = 0) => ({
     date, ticker, market: "VISTA", side, quantity, price, value: quantity * price, fees
@@ -82,4 +82,25 @@ test("rejeita vendas sem posição e soma imposto anterior inferior a dez reais"
     assert.throws(() => calcular({ ...base, trades: [base.trades[1]] }), /Falta histórico/);
     assert.equal(calcular({ ...base, impostoPendente: 9.99 }).total, 9.99);
     assert.throws(() => calcular({ ...base, impostoPendente: 10 }), /inferior a R\$ 10/);
+});
+
+test("IRRF retido nas vendas do mês é somado ao IRRF informado e limitado ao imposto", () => {
+    const comIrrf = {
+        ...base,
+        trades: [
+            base.trades[0],
+            { ...base.trades[1], irrf: 0.6 },
+            { ...trade("2025-03-01", "TEST3", "C", 1, 1), irrf: 0 }
+        ],
+        vendasExternas: 8000.01
+    };
+    const resultado = calcular({ ...comIrrf, irrf: 1 });
+    assert.equal(resultado.irrfNotas, 0.6);
+    assert.equal(resultado.irrfUsado, 1.6);
+    assert.equal(resultado.impostoMes, 295.4);
+    assert.equal(calcular({ ...comIrrf, mes: "2025-03", vendasExternas: 0 }).irrfNotas, 0);
+});
+
+test("históricos antigos sem IRRF separado continuam aceitos", () => {
+    assert.equal(calcular({ ...base, vendasExternas: 8000.01 }).irrfNotas, 0);
 });

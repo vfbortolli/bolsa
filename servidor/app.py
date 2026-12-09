@@ -2,11 +2,13 @@ import hmac
 import os
 import re
 import math
+import threading
+import time
 from datetime import date, datetime
 from pathlib import Path
 
 import requests
-from flask import Flask, abort, jsonify, redirect, render_template, request, send_from_directory
+from flask import Flask, abort, jsonify, redirect, request, send_from_directory
 from werkzeug.exceptions import RequestEntityTooLarge
 
 from carteira_notas import ErroNota, processar_notas_pdf
@@ -17,7 +19,11 @@ BRAPI_API_KEY = os.getenv("BRAPI_API_KEY", "")
 APP_USER = os.getenv("APP_USER", "admin")
 APP_PASSWORD = os.getenv("APP_PASSWORD", "")
 TICKER_PATTERN = re.compile(r"^[A-Z0-9]{4,12}$")
-CALCULADORA_DIR = Path(__file__).resolve().parent.parent
+WEB_DIR = Path(__file__).resolve().parent.parent / "web"
+WEB_EXTENSIONS = {".html", ".css", ".js"}
+CATALOGO_TTL_SEGUNDOS = 6 * 60 * 60
+_catalogo_cache = {"assets": None, "expira": 0.0}
+_catalogo_lock = threading.Lock()
 
 app = Flask(__name__)
 app.config["MAX_CONTENT_LENGTH"] = 16 * 1024 * 1024
@@ -74,7 +80,10 @@ def brapi_get(path, params=None, *, auth=True):
             404: "A brapi não encontrou dados para esta consulta.",
             429: "Limite de consultas da brapi atingido. Aguarde e tente novamente.",
         }
-        raise ApiError(messages.get(response.status_code, "A brapi não conseguiu atender à consulta."), response.status_code)
+        # Falhas da brapi não podem reaproveitar o status dela: um 401 seria
+        # confundido com a senha desta aplicação.
+        status = 404 if response.status_code == 404 else 503 if response.status_code == 429 else 502
+        raise ApiError(messages.get(response.status_code, "A brapi não conseguiu atender à consulta."), status)
 
     try:
         return response.json()
@@ -82,57 +91,32 @@ def brapi_get(path, params=None, *, auth=True):
         raise ApiError("A brapi retornou uma resposta inválida.") from error
 
 
-def search_fiis(query):
-    payload = brapi_get(
-        "tickers",
-        {"search": query, "subType": "fii", "limit": 8, "sortBy": "symbol"},
-    )
-    results = payload.get("results", [])
-    return [
-        {"symbol": item.get("symbol"), "name": item.get("name") or item.get("longName")}
-        for item in results
-        if item.get("symbol") and item.get("subType") == "fii"
-    ]
-
-
-def resolve_symbol(value):
-    value = value.strip()
-    if TICKER_PATTERN.fullmatch(value.upper()):
-        return value.upper()
-
-    matches = search_fiis(value)
-    exact_match = next(
-        (item for item in matches if (item.get("name") or "").casefold() == value.casefold()),
-        None,
-    )
-    if exact_match:
-        return exact_match["symbol"]
-    raise ApiError("Não encontrei um FII com esse nome exato. Escolha uma sugestão da lista.", 404)
-
-
 @app.get("/")
 def index():
     return redirect("/bolsa/")
 
 
-@app.get("/fiis/")
-def fiis():
-    return render_template("index.html")
+@app.get("/bolsa/")
+def bolsa():
+    return send_from_directory(WEB_DIR, "index.html")
 
 
+@app.get("/bolsa/<filename>")
+def bolsa_arquivo(filename):
+    if "/" in filename or "\\" in filename or Path(filename).suffix not in WEB_EXTENSIONS:
+        abort(404)
+    return send_from_directory(WEB_DIR, filename)
+
+
+# Endereços antigos continuam funcionando.
 @app.get("/calculadora/")
 def calculadora():
-    return send_from_directory(CALCULADORA_DIR, "calculadora.html")
+    return redirect("/bolsa/calculadora.html", 301)
 
 
 @app.get("/carteira/")
 def carteira():
-    return send_from_directory(CALCULADORA_DIR, "carteira.html")
-
-
-@app.get("/bolsa/")
-def bolsa():
-    return send_from_directory(CALCULADORA_DIR, "index.html")
+    return redirect("/bolsa/carteira.html", 301)
 
 
 @app.post("/api/carteira/notas")
@@ -150,59 +134,68 @@ def importar_notas():
 
 @app.get("/api/carteira/tipos")
 def tipos_ativos():
+    # O catálogo tem dezenas de páginas e muda pouco: guarda por algumas horas.
+    with _catalogo_lock:
+        if _catalogo_cache["assets"] is None or time.monotonic() >= _catalogo_cache["expira"]:
+            try:
+                _catalogo_cache["assets"] = baixar_catalogo()
+            except ApiError as error:
+                return jsonify({"error": str(error)}), error.status_code
+            _catalogo_cache["expira"] = time.monotonic() + CATALOGO_TTL_SEGUNDOS
+        return jsonify({"assets": _catalogo_cache["assets"]})
+
+
+def baixar_catalogo():
     catalogo = {}
     conflitos = set()
-    try:
-        page = 1
-        total_pages = None
-        while True:
-            payload = brapi_get("tickers", {
-                "limit": 2000, "page": page, "sortBy": "symbol", "sortOrder": "asc",
-            }, auth=False)
-            results = payload.get("results") if isinstance(payload, dict) else None
-            pagination = payload.get("pagination") if isinstance(payload, dict) else None
-            if (
-                not isinstance(results, list)
-                or not isinstance(pagination, dict)
-                or pagination.get("page") != page
-                or not isinstance(pagination.get("totalPages"), int)
-                or not 1 <= pagination["totalPages"] <= 100
-                or page > pagination["totalPages"]
-                or (total_pages is not None and pagination["totalPages"] != total_pages)
-                or not isinstance(pagination.get("hasNextPage"), bool)
-                or pagination["hasNextPage"] != (page < pagination["totalPages"])
-                or (pagination["hasNextPage"] and not results)
-            ):
-                raise ApiError("A brapi retornou um catálogo de ativos inválido.")
-            total_pages = pagination["totalPages"]
-            for item in results:
-                if not isinstance(item, dict):
-                    raise ApiError("A brapi retornou um ativo inválido no catálogo.")
-                symbol = item.get("symbol")
-                if not isinstance(symbol, str) or not TICKER_PATTERN.fullmatch(symbol):
-                    continue
-                subtype = item.get("subType")
-                asset_type = item.get("assetType")
-                tipo = (
-                    "acao" if asset_type == "stock" and subtype in ("stock", "unit")
-                    else "fii" if asset_type == "fund" and subtype == "fii"
-                    else "etf" if asset_type == "fund" and subtype == "etf"
-                    else "outro" if subtype in ("bdr", "fi-infra", "fi-agro", "fip", "fidc")
-                    else None
-                )
-                if symbol in catalogo and catalogo[symbol] != tipo:
-                    conflitos.add(symbol)
-                catalogo[symbol] = tipo
-            if not pagination["hasNextPage"]:
-                break
-            page += 1
-        return jsonify({"assets": [
-            {"symbol": symbol, "type": tipo}
-            for symbol, tipo in sorted(catalogo.items())
-            if tipo is not None and symbol not in conflitos
-        ]})
-    except ApiError as error:
-        return jsonify({"error": str(error)}), error.status_code
+    page = 1
+    total_pages = None
+    while True:
+        payload = brapi_get("tickers", {
+            "limit": 2000, "page": page, "sortBy": "symbol", "sortOrder": "asc",
+        }, auth=False)
+        results = payload.get("results") if isinstance(payload, dict) else None
+        pagination = payload.get("pagination") if isinstance(payload, dict) else None
+        if (
+            not isinstance(results, list)
+            or not isinstance(pagination, dict)
+            or pagination.get("page") != page
+            or not isinstance(pagination.get("totalPages"), int)
+            or not 1 <= pagination["totalPages"] <= 100
+            or page > pagination["totalPages"]
+            or (total_pages is not None and pagination["totalPages"] != total_pages)
+            or not isinstance(pagination.get("hasNextPage"), bool)
+            or pagination["hasNextPage"] != (page < pagination["totalPages"])
+            or (pagination["hasNextPage"] and not results)
+        ):
+            raise ApiError("A brapi retornou um catálogo de ativos inválido.")
+        total_pages = pagination["totalPages"]
+        for item in results:
+            if not isinstance(item, dict):
+                raise ApiError("A brapi retornou um ativo inválido no catálogo.")
+            symbol = item.get("symbol")
+            if not isinstance(symbol, str) or not TICKER_PATTERN.fullmatch(symbol):
+                continue
+            subtype = item.get("subType")
+            asset_type = item.get("assetType")
+            tipo = (
+                "acao" if asset_type == "stock" and subtype in ("stock", "unit")
+                else "fii" if asset_type == "fund" and subtype == "fii"
+                else "etf" if asset_type == "fund" and subtype == "etf"
+                else "outro" if subtype in ("bdr", "fi-infra", "fi-agro", "fip", "fidc")
+                else None
+            )
+            if symbol in catalogo and catalogo[symbol] != tipo:
+                conflitos.add(symbol)
+            catalogo[symbol] = tipo
+        if not pagination["hasNextPage"]:
+            break
+        page += 1
+    return [
+        {"symbol": symbol, "type": tipo}
+        for symbol, tipo in sorted(catalogo.items())
+        if tipo is not None and symbol not in conflitos
+    ]
 
 
 @app.post("/api/carteira/cotacoes")
@@ -278,28 +271,6 @@ def request_too_large(_error):
     return jsonify({"error": "As notas selecionadas ultrapassam o limite de 16 MB."}), 413
 
 
-@app.get("/calculadora/<filename>")
-@app.get("/carteira/<filename>")
-@app.get("/bolsa/<filename>")
-def calculadora_arquivo(filename):
-    if filename not in {
-        "calculadora.html",
-        "carteira.html",
-        "calculadora.css",
-        "calculos.js",
-        "carteira-csv.js",
-        "app.js",
-        "carteira-dashboard.css",
-        "carteira-dashboard.js",
-        "index.html",
-        "historico.html",
-        "historico.js",
-        "apuracao.js",
-    }:
-        abort(404)
-    return send_from_directory(CALCULADORA_DIR, filename)
-
-
 @app.get("/api/options/expirations")
 def option_expirations():
     underlying = request.args.get("underlying", "").strip().upper()
@@ -363,71 +334,6 @@ def option_chain():
         })
     except ApiError as error:
         return jsonify({"error": str(error)}), error.status_code
-
-
-@app.get("/api/search")
-def search():
-    query = request.args.get("q", "").strip()
-    if len(query) < 2:
-        return jsonify({"results": []})
-    try:
-        return jsonify({"results": search_fiis(query)})
-    except ApiError as error:
-        return jsonify({"error": str(error)}), error.status_code
-
-
-@app.get("/api/fii")
-def get_fii():
-    raw_name = request.args.get("name", "").strip()
-    if not raw_name:
-        return jsonify({"error": "Informe o ticker ou nome do FII."}), 400
-
-    try:
-        symbol = resolve_symbol(raw_name)
-        payload = brapi_get("fii/indicators", {"symbols": symbol})
-    except ApiError as error:
-        return jsonify({"error": str(error)}), error.status_code
-
-    funds = payload.get("fiis", [])
-    fund = next((item for item in funds if item.get("symbol", "").upper() == symbol), None)
-    if not fund:
-        return jsonify({"error": "A brapi não retornou indicadores atuais para esse FII."}), 404
-
-    pvp = fund.get("priceToNav")
-    segment = fund.get("segmentType")
-    evaluation = {"rule": "Sem regra definida para este segmento.", "passes": None}
-    if isinstance(pvp, (int, float)) and segment == "tijolo":
-        evaluation = {
-            "rule": "P/VP abaixo de 1,02",
-            "passes": pvp < 1.02,
-            "message": "Dentro do limite que você definiu para FIIs de tijolo."
-            if pvp < 1.02
-            else "Acima do limite de 1,02 que você definiu para FIIs de tijolo.",
-        }
-    elif isinstance(pvp, (int, float)) and segment == "papel":
-        evaluation = {
-            "rule": "P/VP igual ou abaixo de 1,00",
-            "passes": pvp <= 1.00,
-            "message": "Dentro do limite que você definiu para FIIs de papel."
-            if pvp <= 1.00
-            else "Acima de 1,00: fora do limite que você definiu para FIIs de papel.",
-        }
-
-    return jsonify(
-        {
-            "symbol": fund.get("symbol"),
-            "name": fund.get("name"),
-            "segment": segment,
-            "sector": fund.get("segmentoAtuacao"),
-            "asOfDate": fund.get("asOfDate"),
-            "price": fund.get("price"),
-            "navPerShare": fund.get("navPerShare"),
-            "pvp": pvp,
-            "dividendYield12m": fund.get("dividendYield12m"),
-            "monthlyReturn": fund.get("monthlyReturn"),
-            "evaluation": evaluation,
-        }
-    )
 
 
 if __name__ == "__main__":

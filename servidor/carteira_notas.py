@@ -1,4 +1,4 @@
-from datetime import date, datetime
+from datetime import datetime
 from decimal import Decimal, InvalidOperation
 from hashlib import sha256
 from io import BytesIO
@@ -15,7 +15,30 @@ TRADE_PATTERN = re.compile(
 )
 DATE_PATTERN = re.compile(r"^\d{2}/\d{2}/\d{4}$")
 SETTLEMENT_PATTERN = re.compile(rf"({AMOUNT_PATTERN})\s*L\S*quido\s+para\b.*\s([DC])$", re.IGNORECASE)
+IRRF_PATTERN = re.compile(rf"^({AMOUNT_PATTERN})\s*I\.R\.R\.F\.", re.IGNORECASE)
 SYMBOL_PATTERN = re.compile(r"\b[A-Z]{4}\d{2}\b")
+# Classes que aparecem na especificação das notas logo após o nome do pregão.
+CLASSES = {"ON", "PN", "PNA", "PNB", "UNT", "CI"}
+# Nome de pregão exato + classe -> ticker. Ativos sem ticker explícito na nota
+# precisam estar aqui; a classe evita confundir ON com PN.
+TICKERS_POR_NOME = {
+    ("PETROBRAS", "ON"): "PETR3",
+    ("PETROBRAS", "PN"): "PETR4",
+    ("BRASIL", "ON"): "BBAS3",
+    ("BRADESCO", "ON"): "BBDC3",
+    ("BRADESCO", "PN"): "BBDC4",
+    ("ITAUUNIBANCO", "ON"): "ITUB3",
+    ("ITAUUNIBANCO", "PN"): "ITUB4",
+    ("TAESA", "ON"): "TAEE3",
+    ("TAESA", "PN"): "TAEE4",
+    ("TAESA", "UNT"): "TAEE11",
+    ("VALE", "ON"): "VALE3",
+    ("COPEL", "ON"): "CPLE3",
+    ("COPEL", "PNB"): "CPLE6",
+    ("ISHARES BOVA", "CI"): "BOVA11",
+    ("ISHARE SP500", "CI"): "IVVB11",
+    ("TREND OURO", "CI"): "GOLD11",
+}
 
 
 class ErroNota(ValueError):
@@ -42,34 +65,25 @@ def _ticker_da_especificacao(especificacao):
     if ticker_explicito:
         return ticker_explicito.group()
 
-    descricao = _normalizar_texto(especificacao)
-    aliases = (
-        ("ISHARES BOVA", "BOVA11"),
-        ("ISHARE SP500", "IVVB11"),
-        ("PETROBRAS", "PETR3"),
-        ("BRASIL", "BBAS3"),
-        ("BRADESCO", "BBDC3"),
-        ("ITAUUNIBANCO", "ITUB4"),
-        ("TAESA", "TAEE11"),
-        ("TREND OURO", "GOLD11"),
-        ("VALE", "VALE3"),
-    )
-    for nome, ticker in aliases:
-        if nome in descricao:
-            return ticker
-    if "COPEL" in descricao:
-        return "CPLE6" if "PNB" in descricao else "CPLE3"
+    # O primeiro termo é o mercado (VISTA, FRACIONARIO); o nome vai até a classe.
+    termos = _normalizar_texto(especificacao).split()[1:]
+    indice_classe = next((i for i, termo in enumerate(termos) if termo in CLASSES), None)
+    if indice_classe:
+        chave = (" ".join(termos[:indice_classe]), termos[indice_classe])
+        if chave in TICKERS_POR_NOME:
+            return TICKERS_POR_NOME[chave]
 
-    raise ErroNota(f"Não reconheci o ticker da operação: {especificacao.strip()}.")
+    raise ErroNota(f"Não reconheci o ticker da operação: {' '.join(especificacao.split())}.")
 
 
 def _extrair_grupos(nome_arquivo, texto):
     grupos = []
     operacoes = []
     data_operacao = None
+    irrf_nota = Decimal("0")
 
     def finalizar(valor_liquidacao, debito_credito):
-        nonlocal operacoes
+        nonlocal operacoes, irrf_nota
         if data_operacao is None:
             raise ErroNota(f"Não encontrei a data das operações na nota {nome_arquivo}.")
         valor_operado_assinado = sum(
@@ -77,13 +91,29 @@ def _extrair_grupos(nome_arquivo, texto):
             Decimal("0"),
         )
         valor_liquidacao_assinado = valor_liquidacao if debito_credito == "D" else -valor_liquidacao
-        custos_totais = abs(valor_liquidacao_assinado - valor_operado_assinado)
+        # Custos = o que a liquidação difere do valor negociado. Um valor negativo
+        # indica leitura errada da nota, e não um custo.
+        custos_totais = valor_liquidacao_assinado - valor_operado_assinado
+        if custos_totais < 0:
+            raise ErroNota(
+                f"A liquidação da nota {nome_arquivo} de {data_operacao.strftime('%d/%m/%Y')} "
+                "é incompatível com as operações; confira a nota."
+            )
         valor_total_operado = sum((operacao["valor"] for operacao in operacoes), Decimal("0"))
+        valor_vendido = sum((operacao["valor"] for operacao in operacoes if operacao["lado"] == "V"), Decimal("0"))
+        # O IRRF ("dedo-duro") incide sobre vendas e já foi descontado da liquidação:
+        # sai dos custos e fica separado para compensação na apuração.
+        irrf = irrf_nota if valor_vendido > 0 else Decimal("0")
+        if irrf > custos_totais:
+            raise ErroNota(f"O IRRF da nota {nome_arquivo} é maior que a diferença da liquidação; confira a nota.")
+        taxas = custos_totais - irrf
         for operacao in operacoes:
-            operacao["custos"] = custos_totais * operacao["valor"] / valor_total_operado
+            operacao["custos"] = taxas * operacao["valor"] / valor_total_operado
+            operacao["irrf"] = irrf * operacao["valor"] / valor_vendido if operacao["lado"] == "V" else Decimal("0")
             operacao["data"] = data_operacao
         grupos.extend(operacoes)
         operacoes = []
+        irrf_nota = Decimal("0")
 
     linhas = [linha.strip() for linha in texto.splitlines() if linha.strip()]
     for linha in linhas:
@@ -117,6 +147,11 @@ def _extrair_grupos(nome_arquivo, texto):
             })
             continue
 
+        irrf_linha = IRRF_PATTERN.match(linha)
+        if irrf_linha and operacoes:
+            irrf_nota = _decimal_brasileiro(irrf_linha.group(1))
+            continue
+
         liquidacao = SETTLEMENT_PATTERN.search(linha)
         if liquidacao and operacoes:
             valor, debito_credito = liquidacao.groups()
@@ -135,7 +170,9 @@ def processar_textos_notas(textos):
     if not operacoes:
         raise ErroNota("As notas não contêm operações de compra ou venda reconhecidas.")
 
-    operacoes.sort(key=lambda operacao: operacao["data"])
+    # Na mesma data, compras antes de vendas: a ordem entre notas diferentes do
+    # mesmo dia não é conhecida, e vender antes de comprar acusaria falta de posição.
+    operacoes.sort(key=lambda operacao: (operacao["data"], operacao["lado"] != "C"))
     posicoes = {}
     custos_compra = Decimal("0")
     for operacao in operacoes:
@@ -185,6 +222,7 @@ def processar_textos_notas(textos):
             "price": float(operacao["preco"]),
             "value": float(operacao["valor"]),
             "fees": float(operacao["custos"]),
+            "irrf": float(operacao["irrf"]),
         } for operacao in operacoes],
         "tradesCount": len(operacoes),
         "purchaseFees": float(custos_compra),

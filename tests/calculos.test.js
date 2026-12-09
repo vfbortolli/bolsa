@@ -2,7 +2,7 @@
 
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const { calcularOperacao, simularPrecoMedio } = require("../calculos.js");
+const { calcularOperacao, simularPrecoMedio } = require("../web/calculos.js");
 
 test("calcula contratos cobertos, sobra e cenários com alíquota configurável", () => {
     const resultado = calcularOperacao({

@@ -23,15 +23,15 @@ class AuthTest(unittest.TestCase):
         self.assertIn("Basic", response.headers["WWW-Authenticate"])
 
     def test_senha_errada(self):
-        response = self.client.get("/api/search?q=a", headers={"Authorization": basic("admin", "errada")})
+        response = self.client.get("/bolsa/", headers={"Authorization": basic("admin", "errada")})
         self.assertEqual(response.status_code, 401)
 
     def test_usuario_errado(self):
-        response = self.client.get("/api/search?q=a", headers={"Authorization": basic("outro", "teste")})
+        response = self.client.get("/bolsa/", headers={"Authorization": basic("outro", "teste")})
         self.assertEqual(response.status_code, 401)
 
     def test_credencial_correta(self):
-        response = self.client.get("/api/search?q=a", headers={"Authorization": basic("admin", "teste")})
+        response = self.client.get("/bolsa/", headers={"Authorization": basic("admin", "teste")})
         self.assertEqual(response.status_code, 200)
 
     def test_healthz_sem_credencial(self):
@@ -40,7 +40,7 @@ class AuthTest(unittest.TestCase):
 
     @patch("app.APP_PASSWORD", "")
     def test_sem_senha_configurada(self):
-        response = self.client.get("/api/search?q=a", headers={"Authorization": basic("admin", "")})
+        response = self.client.get("/bolsa/", headers={"Authorization": basic("admin", "")})
         self.assertEqual(response.status_code, 503)
 
 
@@ -49,6 +49,9 @@ class OptionsTest(unittest.TestCase):
         patcher = patch("app.APP_PASSWORD", "teste")
         patcher.start()
         self.addCleanup(patcher.stop)
+        cache = patch.dict("app._catalogo_cache", {"assets": None, "expira": 0.0})
+        cache.start()
+        self.addCleanup(cache.stop)
         self.client = app.test_client()
         self.client.environ_base["HTTP_AUTHORIZATION"] = basic("admin", "teste")
 
@@ -79,9 +82,9 @@ class OptionsTest(unittest.TestCase):
         self.assertEqual(self.client.get("/api/options/expirations?underlying=../a").status_code, 400)
         self.assertEqual(self.client.get("/api/options/chain?underlying=BBAS3&expirationDate=2026-02-30").status_code, 400)
         get.assert_not_called()
-        get.side_effect = ApiError("Limite atingido.", 429)
+        get.side_effect = ApiError("Limite atingido.", 503)
         response = self.client.get("/api/options/expirations?underlying=BBAS3")
-        self.assertEqual(response.status_code, 429)
+        self.assertEqual(response.status_code, 503)
         self.assertEqual(response.json["error"], "Limite atingido.")
 
     @patch("app.brapi_get")
@@ -94,37 +97,34 @@ class OptionsTest(unittest.TestCase):
         }
         self.assertEqual(self.client.get("/api/options/chain?underlying=BBAS3&expirationDate=2026-12-18").status_code, 502)
 
-    def test_calculator_assets_and_allowlist(self):
+    def test_static_pages_are_served_from_single_prefix(self):
         raiz = self.client.get("/")
         self.assertEqual(raiz.status_code, 302)
         self.assertTrue(raiz.headers["Location"].endswith("/bolsa/"))
-        self.assertEqual(self.client.get("/fiis/").status_code, 200)
         for path in (
-            "/calculadora/",
-            "/calculadora/app.js",
-            "/calculadora/calculadora.css",
-            "/calculadora/carteira.html",
-            "/carteira/",
             "/bolsa/",
-            "/bolsa/historico.html",
-            "/bolsa/historico.js",
-            "/bolsa/apuracao.js",
+            "/bolsa/index.html",
             "/bolsa/carteira.html",
+            "/bolsa/historico.html",
             "/bolsa/calculadora.html",
-            "/calculadora/carteira-dashboard.js",
-            "/calculadora/carteira-dashboard.css",
-            "/carteira/calculadora.css",
-            "/carteira/carteira-dashboard.js",
-            "/carteira/index.html",
-            "/carteira/historico.html",
-            "/carteira/historico.js",
-            "/calculadora/index.html",
-            "/calculadora/historico.html",
+            "/bolsa/app.js",
+            "/bolsa/apuracao.js",
+            "/bolsa/calculos.js",
+            "/bolsa/carteira-csv.js",
+            "/bolsa/carteira-dashboard.js",
+            "/bolsa/historico.js",
+            "/bolsa/calculadora.css",
+            "/bolsa/carteira-dashboard.css",
         ):
             response = self.client.get(path)
-            self.assertEqual(response.status_code, 200)
+            self.assertEqual(response.status_code, 200, path)
             response.close()
-        self.assertEqual(self.client.get("/calculadora/carteira.csv").status_code, 404)
+        for path in ("/bolsa/carteira.csv", "/bolsa/..%2Fservidor%2Fapp.py", "/bolsa/inexistente.js", "/fiis/", "/api/fii?name=X"):
+            self.assertEqual(self.client.get(path).status_code, 404, path)
+
+    def test_old_addresses_redirect_to_new_prefix(self):
+        self.assertTrue(self.client.get("/carteira/").headers["Location"].endswith("/bolsa/carteira.html"))
+        self.assertTrue(self.client.get("/calculadora/").headers["Location"].endswith("/bolsa/calculadora.html"))
 
     @patch("app.processar_notas_pdf")
     def test_note_import_route_returns_calculated_positions(self, processar):
@@ -191,13 +191,32 @@ class OptionsTest(unittest.TestCase):
 
     @patch("app.brapi_get")
     def test_asset_catalog_surfaces_upstream_errors_and_bad_pagination(self, get):
-        get.side_effect = ApiError("Limite atingido.", 429)
+        get.side_effect = ApiError("Limite atingido.", 503)
         response = self.client.get("/api/carteira/tipos")
-        self.assertEqual(response.status_code, 429)
+        self.assertEqual(response.status_code, 503)
         self.assertEqual(response.json["error"], "Limite atingido.")
         get.side_effect = None
         get.return_value = {"results": [], "pagination": {"page": 1, "totalPages": 2, "hasNextPage": False}}
         self.assertEqual(self.client.get("/api/carteira/tipos").status_code, 502)
+
+    @patch("app.brapi_get")
+    def test_asset_catalog_is_cached_between_requests(self, get):
+        get.return_value = {"results": [
+            {"symbol": "BBAS3", "assetType": "stock", "subType": "stock"},
+        ], "pagination": {"page": 1, "totalPages": 1, "hasNextPage": False}}
+        primeira = self.client.get("/api/carteira/tipos").json
+        segunda = self.client.get("/api/carteira/tipos").json
+        self.assertEqual(primeira, segunda)
+        self.assertEqual(get.call_count, 1)
+
+    @patch("app.requests.get")
+    def test_upstream_status_is_not_forwarded(self, get):
+        for status_brapi, esperado in ((401, 502), (403, 502), (500, 502), (429, 503), (404, 404)):
+            get.return_value.ok = False
+            get.return_value.status_code = status_brapi
+            with self.assertRaises(ApiError) as contexto:
+                brapi_get("stocks/quote")
+            self.assertEqual(contexto.exception.status_code, esperado, status_brapi)
 
     @patch("app.BRAPI_API_KEY", "test-token")
     @patch("app.requests.get")

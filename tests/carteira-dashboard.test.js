@@ -47,7 +47,7 @@ function iniciarDashboard(carteira, cotacoes) {
         localStorage: { getItem: (chave) => dados.get(chave) ?? null },
         addEventListener() {}
     };
-    const codigo = fs.readFileSync(path.join(__dirname, "..", "carteira-dashboard.js"), "utf8");
+    const codigo = fs.readFileSync(path.join(__dirname, "..", "web", "carteira-dashboard.js"), "utf8");
     vm.runInNewContext(codigo, { document, window, Option: class { constructor(text, value) { this.text = text; this.value = value; } } });
     return (id) => document.getElementById(id);
 }

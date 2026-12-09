@@ -2,7 +2,7 @@
 
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const { lerCarteiraCsv } = require("../carteira-csv.js");
+const { lerCarteiraCsv } = require("../web/carteira-csv.js");
 
 test("lê carteira CSV com cabeçalho brasileiro, BOM e vírgula decimal", () => {
     const carteira = lerCarteiraCsv("\uFEFFativo;preco_medio\r\nBBAS3;17,93\r\nITUB4;39,43\r\n");

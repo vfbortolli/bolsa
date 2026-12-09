@@ -29,15 +29,27 @@
     let consultaCatalogo;
     let erroTipos = "";
 
+    function validarTipos(dados) {
+        if (!dados || Array.isArray(dados) || typeof dados !== "object"
+            || !Object.entries(dados).every(([ticker, tipo]) =>
+                /^[A-Z0-9]{4,12}$/.test(ticker) && ["acao", "fii", "etf", "outro"].includes(tipo)
+            )) throw new TypeError("As classificações salvas são inválidas.");
+        return dados;
+    }
+
+    function validarCarteira(carteira) {
+        if (!Array.isArray(carteira) || !carteira.every((item) =>
+            item && typeof item.ativo === "string" && item.ativo.trim() && item.ativo.length <= 20
+            && Number.isFinite(item.precoMedio) && item.precoMedio > 0
+            && (item.quantidade === undefined || (Number.isFinite(item.quantidade) && item.quantidade > 0))
+        )) throw new TypeError("A carteira do backup é inválida.");
+        return carteira;
+    }
+
     function carregarTiposManuais() {
         try {
             const salvo = window.localStorage.getItem(TYPES_KEY);
-            const dados = salvo === null ? {} : JSON.parse(salvo);
-            if (!dados || Array.isArray(dados) || typeof dados !== "object"
-                || !Object.entries(dados).every(([ticker, tipo]) =>
-                    /^[A-Z0-9]{4,12}$/.test(ticker) && ["acao", "fii", "etf", "outro"].includes(tipo)
-                )) throw new TypeError("As classificações salvas são inválidas.");
-            tiposManuais = new Map(Object.entries(dados));
+            tiposManuais = new Map(Object.entries(validarTipos(salvo === null ? {} : JSON.parse(salvo))));
             erroTipos = "";
         } catch (falha) {
             erroTipos = `Não foi possível carregar as classificações salvas: ${falha.message}`;
@@ -82,6 +94,7 @@
             && Number.isFinite(item.price) && item.price > 0
             && Number.isFinite(item.value) && item.value > 0
             && Number.isFinite(item.fees) && item.fees >= 0
+            && (item.irrf === undefined || (Number.isFinite(item.irrf) && item.irrf >= 0))
         )) throw new TypeError("O formato do histórico de operações é inválido.");
         return operacoes;
     }
@@ -281,6 +294,7 @@
                 ["Base tributável de operações comuns", resultado.baseComum],
                 ["Base tributável de FIIs", resultado.baseFii],
                 ["Imposto antes do IRRF", resultado.impostoBruto],
+                ["IRRF retido nas notas do mês", resultado.irrfNotas],
                 ["IRRF utilizado", resultado.irrfUsado],
                 ["Imposto estimado do mês", resultado.impostoMes],
                 ["Total com imposto anterior", resultado.total],
@@ -425,6 +439,84 @@
             status.classList.add("error");
         } finally {
             botao.disabled = false;
+        }
+    });
+
+    const BACKUP_FORMATO = "bolsa-backup";
+    const BACKUP_CHAVES = { carteira: STORAGE_KEY, historico: HISTORY_KEY, tipos: TYPES_KEY };
+    const statusBackup = document.getElementById("status-backup");
+    const arquivoBackup = document.getElementById("arquivo-backup");
+
+    function informarBackup(texto, falhou = false) {
+        statusBackup.textContent = texto;
+        if (falhou) statusBackup.classList.add("error");
+        else statusBackup.classList.remove("error");
+    }
+
+    document.getElementById("exportar-backup").addEventListener("click", () => {
+        try {
+            const backup = { formato: BACKUP_FORMATO, versao: 1, exportadoEm: new Date().toISOString() };
+            Object.entries(BACKUP_CHAVES).forEach(([nome, chave]) => {
+                const salvo = window.localStorage.getItem(chave);
+                backup[nome] = salvo === null ? null : JSON.parse(salvo);
+            });
+            if (!backup.carteira && !backup.historico && !backup.tipos) {
+                informarBackup("Não há dados salvos neste navegador para exportar.", true);
+                return;
+            }
+            const url = URL.createObjectURL(new Blob([JSON.stringify(backup, null, 2)], { type: "application/json" }));
+            const link = document.createElement("a");
+            link.href = url;
+            link.download = `bolsa-backup-${backup.exportadoEm.slice(0, 10)}.json`;
+            link.click();
+            setTimeout(() => URL.revokeObjectURL(url), 0);
+            informarBackup("Backup exportado. Guarde o arquivo em local seguro: ele contém sua carteira e suas operações.");
+        } catch (falha) {
+            informarBackup(`Não foi possível exportar o backup: ${falha.message}`, true);
+        }
+    });
+
+    arquivoBackup.addEventListener("change", async () => {
+        const arquivo = arquivoBackup.files[0];
+        if (!arquivo) return;
+        try {
+            const backup = JSON.parse(await arquivo.text());
+            if (!backup || backup.formato !== BACKUP_FORMATO || backup.versao !== 1) {
+                throw new TypeError("O arquivo não é um backup desta aplicação.");
+            }
+            if (backup.carteira !== null) validarCarteira(backup.carteira);
+            if (backup.historico !== null) validarHistorico(backup.historico);
+            if (backup.tipos !== null) validarTipos(backup.tipos);
+            const data = Number.isFinite(Date.parse(backup.exportadoEm))
+                ? new Date(backup.exportadoEm).toLocaleString("pt-BR") : "data desconhecida";
+            if (!window.confirm(
+                `Restaurar o backup de ${data}? Isso substitui a carteira, o histórico e as classificações salvos neste navegador.`
+            )) {
+                informarBackup("Restauração cancelada; os dados atuais foram mantidos.");
+                return;
+            }
+            const anteriores = Object.fromEntries(Object.values(BACKUP_CHAVES).map((chave) => [chave, window.localStorage.getItem(chave)]));
+            try {
+                Object.entries(BACKUP_CHAVES).forEach(([nome, chave]) => {
+                    if (backup[nome] === null) window.localStorage.removeItem(chave);
+                    else window.localStorage.setItem(chave, JSON.stringify(backup[nome]));
+                });
+            } catch (falha) {
+                Object.entries(anteriores).forEach(([chave, valor]) => {
+                    try {
+                        if (valor === null) window.localStorage.removeItem(chave);
+                        else window.localStorage.setItem(chave, valor);
+                    } catch (_) { /* mantém a mensagem da falha original */ }
+                });
+                throw falha;
+            }
+            carregarTiposManuais();
+            carregarHistorico();
+            informarBackup(`Backup restaurado: ${backup.historico ? backup.historico.length : 0} operação(ões) e ${backup.carteira ? backup.carteira.length : 0} posição(ões).`);
+        } catch (falha) {
+            informarBackup(`Não foi possível restaurar o backup: ${falha.message}`, true);
+        } finally {
+            arquivoBackup.value = "";
         }
     });
 

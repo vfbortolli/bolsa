@@ -393,7 +393,7 @@
     }
     if (!cotacoesDisponiveis) {
         statusCotacoes.textContent =
-            "Para consultar cotações, abra a carteira pelo servidor Flask: http://localhost:5000/carteira/.";
+            "Para consultar cotações, abra a carteira pelo servidor Flask: http://localhost:5000/bolsa/carteira.html.";
     }
 
     renderizar();
