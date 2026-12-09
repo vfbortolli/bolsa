@@ -1,12 +1,44 @@
 # Calculadora de Covered Call
 
-Aplicação estática: abra `index.html` diretamente no navegador ou publique os arquivos deste diretório em uma hospedagem estática. A página inicial e o menu permitem acessar a carteira, o histórico e a calculadora. A extração das notas exige o servidor Flask do projeto `investir`; nesse caso, abra a página inicial em `http://localhost:5000/bolsa/`. O servidor exige usuário e senha (variáveis `APP_USER` e `APP_PASSWORD`, descritas no README do `investir`), o que impede terceiros de usar sua chave da brapi.
+O front-end fica na raiz deste repositório e o servidor Flask em `servidor/`. As páginas podem ser abertas diretamente como arquivo, mas a extração das notas, as cotações e a consulta de vencimentos e calls da brapi exigem o servidor; nesse caso, abra a página inicial em `http://localhost:5000/bolsa/`. A página inicial e o menu permitem acessar a carteira, o histórico e a calculadora.
 
-Para consultar vencimentos e calls da brapi, use a integração com o servidor Docker descrita no README do projeto `investir`. A consulta não funciona ao abrir o arquivo diretamente; a simulação manual continua disponível.
+## Servidor
+
+Variáveis de ambiente:
+
+- `BRAPI_API_KEY`: chave da brapi. Fica somente no servidor e nunca é enviada ao navegador.
+- `APP_PASSWORD` (obrigatória): senha de acesso. Sem ela, todas as rotas respondem 503.
+- `APP_USER` (opcional, padrão `admin`): usuário de acesso.
+
+O navegador pede usuário e senha ao abrir a aplicação, o que impede terceiros de usar sua chave da brapi. Ao publicar, use sempre HTTPS: a autenticação Basic envia a senha apenas codificada, sem criptografia própria.
+
+Executar localmente (PowerShell):
+
+```powershell
+Set-Location servidor
+python -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+$env:BRAPI_API_KEY = "sua-chave-da-brapi"
+$env:APP_PASSWORD = "uma-senha-longa-e-aleatoria"
+.\.venv\Scripts\python.exe app.py
+```
+
+Executar com Docker, a partir da raiz do repositório:
+
+```powershell
+docker build -t bolsa .
+docker run -p 5000:5000 -e BRAPI_API_KEY -e APP_PASSWORD bolsa
+```
+
+Testes do servidor: `.\.venv\Scripts\python.exe -m unittest`, dentro de `servidor/`.
+
+## Uso
+
+A consulta de vencimentos e calls não funciona ao abrir o arquivo diretamente; a simulação manual continua disponível.
 
 Os ativos e preços médios adicionados à carteira são salvos no `localStorage` do navegador. Esses dados não são enviados ao site, não acompanham o usuário entre dispositivos e podem ser apagados ao limpar os dados do navegador.
 
-Na aplicação Flask do projeto `investir`, a tela `/carteira/` mostra os ativos e preços médios cadastrados e compartilha o mesmo `localStorage` da calculadora. A simulação fica na carteira. Em “Histórico e notas”, selecione a pasta de notas XP para calcular posições e consultar compras e vendas por data, ativo, preço negociado e custos rateados. Os PDFs são processados pelo servidor e não são armazenados; o histórico extraído fica salvo no navegador. A importação substitui carteira e histórico após confirmação, portanto selecione todas as notas necessárias a cada importação. Importações anteriores precisam ser refeitas para gerar o histórico. O cálculo considera apenas as operações incluídas e não incorpora transferências ou eventos societários ausentes das notas.
+No servidor, a tela `/carteira/` mostra os ativos e preços médios cadastrados e compartilha o mesmo `localStorage` da calculadora. A simulação fica na carteira. Em “Histórico e notas”, selecione a pasta de notas XP para calcular posições e consultar compras e vendas por data, ativo, preço negociado e custos rateados. Os PDFs são processados pelo servidor e não são armazenados; o histórico extraído fica salvo no navegador. A importação substitui carteira e histórico após confirmação, portanto selecione todas as notas necessárias a cada importação. Importações anteriores precisam ser refeitas para gerar o histórico. O cálculo considera apenas as operações incluídas e não incorpora transferências ou eventos societários ausentes das notas.
 
 Na mesma tela há uma estimativa mensal de IR para operações comuns à vista e no mercado fracionário de ações, FIIs e ETFs de ações. Reimporte as notas para identificar o mercado, confira os tipos dos ativos e informe saldos e ajustes externos do mês. Os prejuízos anteriores devem ser informados manualmente a cada apuração; não são transportados automaticamente. Os custos extraídos pela liquidação podem incluir IRRF: confira as notas e corrija os resultados e o IRRF manualmente para evitar dedução dupla. Compra e venda do mesmo ativo no mesmo dia ou outros mercados bloqueiam a estimativa. Day trade, opções, BDRs, ETFs de renda fixa, eventos societários, juros, multa e vencimento não são calculados. O resultado não é uma DARF oficial e exige conferência, inclusive quanto a operações em outras corretoras e histórico completo; consulte a Receita Federal ou profissional habilitado.
 

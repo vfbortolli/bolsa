@@ -1,2 +1,11 @@
 notas/*
 carteira.csv
+
+# Python
+.venv/
+__pycache__/
+*.pyc
+
+# Segredos e configurações locais
+.env
+.claude/settings.local.json

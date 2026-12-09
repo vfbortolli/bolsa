@@ -1,0 +1,365 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f2f0e9">
+  <title>FII Claro | Consulta de FIIs</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@500;600;700;800&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      color-scheme: light;
+      --paper: #f2f0e9;
+      --surface: #fffefa;
+      --ink: #1c302a;
+      --muted: #68766e;
+      --line: #d9ded5;
+      --green: #23624d;
+      --green-soft: #e4efe8;
+      --orange: #ad4f34;
+      --orange-soft: #f8e8df;
+      --gold: #d9b74c;
+      --mono: "IBM Plex Mono", "Consolas", monospace;
+      --sans: "DM Sans", "Segoe UI", sans-serif;
+      --display: "Manrope", "Segoe UI", sans-serif;
+    }
+
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background-color: var(--paper);
+      background-image: radial-gradient(#cbd2c5 0.65px, transparent 0.65px);
+      background-size: 14px 14px;
+      color: var(--ink);
+      font-family: var(--sans);
+      -webkit-font-smoothing: antialiased;
+    }
+    button, input { font: inherit; }
+    button { color: inherit; }
+    .topbar {
+      height: 66px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 max(28px, calc((100vw - 1120px) / 2));
+      color: #f8f7ef;
+      background: var(--ink);
+    }
+    .brand { display: flex; align-items: center; gap: 11px; font: 800 16px var(--display); }
+    .brand-mark { width: 25px; height: 25px; display: grid; place-items: center; border-radius: 50%; background: var(--gold); color: var(--ink); font: 700 13px var(--mono); }
+    .top-label { color: #b6c4bb; font: 500 11px var(--mono); letter-spacing: 0; }
+    .api-state { display: flex; align-items: center; gap: 8px; color: #d4ded7; font-size: 12px; }
+    .api-state::before { width: 7px; height: 7px; border-radius: 50%; background: #8fd2a2; content: ""; }
+    .top-actions { display: flex; align-items: center; gap: 22px; }
+    .top-link { color: #f8f7ef; font-size: 12px; text-decoration: none; }
+    .top-link:hover { color: var(--gold); }
+    main { width: min(100% - 40px, 1040px); margin: 0 auto; }
+    .intro { padding: 54px 0 30px; animation: appear .45s ease-out both; }
+    .eyebrow { margin: 0 0 12px; color: var(--green); font: 600 11px var(--mono); text-transform: uppercase; }
+    h1 { margin: 0; font: 700 clamp(30px, 5vw, 46px)/1.08 var(--display); letter-spacing: 0; }
+    .intro-copy { max-width: 640px; margin: 14px 0 0; color: var(--muted); font-size: 15px; line-height: 1.6; }
+    .search-section { position: relative; z-index: 2; padding: 24px; background: var(--surface); border: 1px solid var(--line); border-radius: 6px; box-shadow: 0 12px 30px #263d3010; animation: appear .5s .08s ease-out both; }
+    .search-title { display: flex; justify-content: space-between; gap: 12px; align-items: baseline; margin-bottom: 13px; }
+    .search-title label { font-weight: 700; font-size: 14px; }
+    .search-title span { color: var(--muted); font-size: 12px; }
+    .search-row { display: flex; gap: 10px; }
+    .input-wrap { position: relative; flex: 1; min-width: 0; }
+    .input-wrap input { width: 100%; height: 48px; padding: 0 15px; border: 1px solid #aeb9ae; border-radius: 4px; outline: none; background: #fff; color: var(--ink); font-size: 15px; }
+    .input-wrap input:focus { border-color: var(--green); box-shadow: 0 0 0 3px #23624d20; }
+    .input-wrap input::placeholder { color: #859087; }
+    .submit-button { min-width: 142px; height: 48px; padding: 0 19px; border: 0; border-radius: 4px; background: var(--green); color: #fff; cursor: pointer; font-weight: 700; transition: background .15s ease, transform .15s ease; }
+    .submit-button:hover { background: #174b3a; }
+    .submit-button:active { transform: translateY(1px); }
+    .submit-button:disabled { cursor: wait; opacity: .7; }
+    .suggestions { position: absolute; top: calc(100% + 5px); left: 0; right: 0; display: none; max-height: 280px; overflow: auto; background: #fff; border: 1px solid var(--line); border-radius: 4px; box-shadow: 0 12px 24px #1c302a18; }
+    .suggestions.open { display: block; }
+    .suggestion { width: 100%; display: flex; justify-content: space-between; gap: 12px; padding: 12px 14px; border: 0; border-bottom: 1px solid #edf0eb; background: #fff; text-align: left; cursor: pointer; }
+    .suggestion:last-child { border-bottom: 0; }
+    .suggestion:hover, .suggestion:focus { background: #f2f6f2; outline: none; }
+    .suggestion-symbol { flex: 0 0 auto; font: 700 13px var(--mono); color: var(--green); }
+    .suggestion-name { overflow: hidden; color: #536259; font-size: 13px; text-overflow: ellipsis; white-space: nowrap; }
+    .quick-searches { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 17px; }
+    .quick-label { margin-right: 3px; color: var(--muted); font-size: 12px; }
+    .quick-button { padding: 6px 10px; border: 1px solid var(--line); border-radius: 3px; background: transparent; cursor: pointer; font: 600 11px var(--mono); transition: border-color .15s ease, color .15s ease; }
+    .quick-button:hover { border-color: var(--green); color: var(--green); }
+    .feedback { margin: 14px 0 0; color: var(--orange); font-size: 13px; }
+    .feedback[hidden] { display: none; }
+    .result { display: none; margin-top: 26px; padding: 26px 28px 23px; border-top: 3px solid var(--green); background: var(--surface); animation: appear .35s ease-out both; }
+    .result.visible { display: block; }
+    .result-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 20px; }
+    .result-title-line { display: flex; flex-wrap: wrap; align-items: baseline; gap: 10px; }
+    .result-title-line h2 { margin: 0; font: 800 24px var(--display); }
+    .result-name { margin: 7px 0 0; color: var(--muted); font-size: 13px; }
+    .segment-tag { padding: 5px 9px; border-radius: 2px; background: #e8eee8; color: var(--green); font: 600 10px var(--mono); text-transform: uppercase; }
+    .reference-date { margin: 2px 0 0; color: var(--muted); font: 11px var(--mono); text-align: right; }
+    .pvp-band { display: grid; grid-template-columns: minmax(155px, .7fr) 1.3fr; gap: 24px; align-items: center; margin: 24px 0; padding: 19px 20px; background: #f2f4ee; }
+    .pvp-label { margin: 0 0 5px; color: var(--muted); font: 11px var(--mono); text-transform: uppercase; }
+    .pvp-value { font: 700 35px/1.1 var(--display); }
+    .evaluation { padding-left: 20px; border-left: 1px solid #cbd4c9; }
+    .evaluation strong { display: block; margin-bottom: 5px; font-size: 14px; }
+    .evaluation p { margin: 0; color: var(--muted); font-size: 13px; line-height: 1.5; }
+    .evaluation.good strong { color: var(--green); }
+    .evaluation.bad strong { color: var(--orange); }
+    .evaluation.neutral strong { color: #806d2b; }
+    .metrics { display: grid; grid-template-columns: repeat(4, 1fr); border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+    .metric { min-width: 0; padding: 16px 14px 16px 0; }
+    .metric + .metric { padding-left: 17px; border-left: 1px solid var(--line); }
+    .metric-label { display: block; margin-bottom: 7px; color: var(--muted); font-size: 11px; }
+    .metric-value { display: block; overflow: hidden; font: 600 16px var(--mono); text-overflow: ellipsis; white-space: nowrap; }
+    .risk-note { display: none; margin-top: 18px; padding: 14px 16px; border-left: 3px solid var(--orange); background: var(--orange-soft); color: #693c2d; font-size: 13px; line-height: 1.55; }
+    .risk-note.visible { display: block; }
+    .source-note { margin: 15px 0 0; color: var(--muted); font-size: 11px; }
+    .rules { display: grid; grid-template-columns: 1fr 1fr; gap: 0; margin: 30px 0 60px; background: var(--ink); color: #f5f4ec; border-radius: 5px; overflow: hidden; }
+    .rule { padding: 24px 27px; }
+    .rule + .rule { border-left: 1px solid #ffffff26; }
+    .rule h3 { display: flex; justify-content: space-between; gap: 12px; margin: 0 0 11px; font: 700 15px var(--display); }
+    .rule h3 span { color: var(--gold); font: 500 11px var(--mono); }
+    .rule p { max-width: 420px; margin: 0; color: #c4d0c8; font-size: 12px; line-height: 1.65; }
+    footer { padding: 0 0 28px; color: var(--muted); font-size: 11px; text-align: center; }
+    @keyframes appear { from { opacity: 0; transform: translateY(7px); } to { opacity: 1; transform: translateY(0); } }
+    @media (max-width: 640px) {
+      .topbar { height: 58px; padding: 0 18px; }
+      .top-label { display: none; }
+      .top-actions { gap: 12px; }
+      .api-state { font-size: 0; }
+      .api-state::before { flex: 0 0 7px; }
+      main { width: min(100% - 28px, 1040px); }
+      .intro { padding: 36px 0 23px; }
+      .intro-copy { font-size: 14px; }
+      .search-section { padding: 18px 15px; }
+      .search-title { align-items: flex-start; flex-direction: column; gap: 4px; }
+      .search-row { flex-direction: column; }
+      .submit-button { width: 100%; }
+      .result { padding: 21px 16px; }
+      .result-top { flex-direction: column; gap: 8px; }
+      .reference-date { text-align: left; }
+      .pvp-band { grid-template-columns: 1fr; gap: 14px; padding: 16px; }
+      .evaluation { padding: 12px 0 0; border-top: 1px solid #cbd4c9; border-left: 0; }
+      .metrics { grid-template-columns: 1fr 1fr; }
+      .metric { padding: 13px 8px 13px 0; }
+      .metric + .metric { padding-left: 11px; }
+      .metric:nth-child(3) { padding-left: 0; border-left: 0; border-top: 1px solid var(--line); }
+      .metric:nth-child(4) { border-top: 1px solid var(--line); }
+      .rules { grid-template-columns: 1fr; margin-top: 22px; }
+      .rule { padding: 21px; }
+      .rule + .rule { border-top: 1px solid #ffffff26; border-left: 0; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .intro, .search-section, .result { animation: none; }
+      .submit-button, .quick-button, .input-wrap input { transition: none; }
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand"><span class="brand-mark">F</span><span>FII CLARO</span></div>
+    <span class="top-label">PESQUISA DE FUNDOS IMOBILIÁRIOS</span>
+    <nav class="top-actions" aria-label="Navegação principal">
+      <a class="top-link" href="/carteira/">Minha carteira</a>
+      <span class="api-state">Dados brapi</span>
+    </nav>
+  </header>
+  <main>
+    <section class="intro">
+      <p class="eyebrow">Uma cota de cada vez</p>
+      <h1>FIIs, em perspectiva.</h1>
+      <p class="intro-copy">Consulte indicadores atuais e compare o P/VP com os limites que você definiu para fundos de tijolo e de papel.</p>
+    </section>
+
+    <section class="search-section" aria-labelledby="search-title">
+      <div class="search-title">
+        <label id="search-title" for="fii-input">Qual fundo você quer analisar?</label>
+        <span>Busque pelo ticker ou nome do FII</span>
+      </div>
+      <form id="search-form" class="search-row" autocomplete="off">
+        <div class="input-wrap">
+          <input id="fii-input" name="name" type="search" placeholder="Ex.: RBRR11 ou RBR Rendimento High Grade" aria-label="Ticker ou nome do FII" aria-autocomplete="list" aria-controls="suggestions">
+          <div id="suggestions" class="suggestions" aria-label="Sugestões de FIIs"></div>
+        </div>
+        <button id="submit-button" class="submit-button" type="submit">Consultar fundo</button>
+      </form>
+      <div class="quick-searches" aria-label="Consultas rápidas">
+        <span class="quick-label">Acesso rápido</span>
+        <button class="quick-button" type="button" data-symbol="XPML11">XPML11</button>
+        <button class="quick-button" type="button" data-symbol="XPLG11">XPLG11</button>
+        <button class="quick-button" type="button" data-symbol="HGCR11">HGCR11</button>
+        <button class="quick-button" type="button" data-symbol="RBRR11">RBRR11</button>
+      </div>
+      <output id="feedback" class="feedback" hidden></output>
+    </section>
+
+    <section id="result" class="result" aria-live="polite" aria-label="Resultado da consulta">
+      <div class="result-top">
+        <div>
+          <div class="result-title-line"><h2 id="result-symbol">Resultado</h2><span id="result-segment" class="segment-tag"></span></div>
+          <p id="result-name" class="result-name"></p>
+        </div>
+        <p id="reference-date" class="reference-date"></p>
+      </div>
+      <div class="pvp-band">
+        <div><p class="pvp-label">P/VP atual</p><div id="pvp-value" class="pvp-value">--</div></div>
+        <div id="evaluation" class="evaluation"><strong id="evaluation-title"></strong><p id="evaluation-copy"></p></div>
+      </div>
+      <div class="metrics">
+        <div class="metric"><span class="metric-label">Preço da cota</span><span id="price-value" class="metric-value">--</span></div>
+        <div class="metric"><span class="metric-label">Valor patrimonial / cota</span><span id="nav-value" class="metric-value">--</span></div>
+        <div class="metric"><span class="metric-label">DY últimos 12 meses</span><span id="dy-value" class="metric-value">--</span></div>
+        <div class="metric"><span class="metric-label">Variação mensal</span><span id="return-value" class="metric-value">--</span></div>
+      </div>
+      <div id="risk-note" class="risk-note"></div>
+      <p class="source-note">Indicadores fornecidos pela brapi. P/VP e rentabilidade não substituem a leitura de relatórios do fundo.</p>
+    </section>
+
+    <section class="rules" aria-label="Critérios definidos">
+      <article class="rule">
+        <h3>FIIs de tijolo <span>limite &lt; 1,02</span></h3>
+        <p>O critério considera o P/VP abaixo de 1,02. Quanto mais perto de 1,00 ou abaixo, menor o ágio em relação ao valor patrimonial, sem avaliar sozinho a qualidade dos imóveis.</p>
+      </article>
+      <article class="rule">
+        <h3>FIIs de papel <span>limite ≤ 1,00</span></h3>
+        <p>O critério considera P/VP de no máximo 1,00. O indicador não informa se há calotes estruturais; essa verificação exige analisar carteira, inadimplência e relatórios gerenciais.</p>
+      </article>
+    </section>
+    <footer>Dados sujeitos a atualização e disponibilidade da API. Esta tela organiza critérios de consulta e não é recomendação de investimento.</footer>
+  </main>
+
+  <script>
+    const input = document.getElementById("fii-input");
+    const suggestions = document.getElementById("suggestions");
+    const feedback = document.getElementById("feedback");
+    const form = document.getElementById("search-form");
+    const submitButton = document.getElementById("submit-button");
+    const result = document.getElementById("result");
+    let searchTimer;
+    let searchController;
+
+    function setText(id, value) {
+      document.getElementById(id).textContent = value;
+    }
+
+    function formatMoney(value) {
+      if (value === null || value === undefined || !Number.isFinite(Number(value))) return "Não disponível";
+      return new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(Number(value));
+    }
+
+    function formatPercent(value) {
+      if (value === null || value === undefined || !Number.isFinite(Number(value))) return "Não disponível";
+      return `${(Number(value) * 100).toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}%`;
+    }
+
+    function closeSuggestions() {
+      suggestions.replaceChildren();
+      suggestions.classList.remove("open");
+    }
+
+    function showFeedback(message) {
+      feedback.textContent = message;
+      feedback.hidden = !message;
+    }
+
+    async function fetchSuggestions(query) {
+      if (searchController) searchController.abort();
+      searchController = new AbortController();
+      try {
+        const response = await fetch(`/api/search?q=${encodeURIComponent(query)}`, { signal: searchController.signal });
+        const data = await response.json();
+        if (!response.ok) throw new Error(data.error || "Não foi possível buscar sugestões.");
+        suggestions.replaceChildren();
+        for (const item of data.results) {
+          const option = document.createElement("button");
+          option.type = "button";
+          option.className = "suggestion";
+          const symbol = document.createElement("span");
+          symbol.className = "suggestion-symbol";
+          symbol.textContent = item.symbol;
+          const name = document.createElement("span");
+          name.className = "suggestion-name";
+          name.textContent = item.name || "Fundo imobiliário";
+          option.append(symbol, name);
+          option.addEventListener("click", () => loadFund(item.symbol));
+          suggestions.append(option);
+        }
+        suggestions.classList.toggle("open", data.results.length > 0);
+      } catch (error) {
+        if (error.name !== "AbortError") closeSuggestions();
+      }
+    }
+
+    async function loadFund(name) {
+      const query = name.trim();
+      if (!query) return;
+      input.value = query;
+      closeSuggestions();
+      showFeedback("");
+      result.classList.remove("visible");
+      submitButton.disabled = true;
+      submitButton.textContent = "Consultando...";
+      try {
+        const response = await fetch(`/api/fii?name=${encodeURIComponent(query)}`);
+        const data = await response.json();
+        if (!response.ok) throw new Error(data.error || "Não foi possível consultar este FII.");
+        renderFund(data);
+        result.classList.add("visible");
+      } catch (error) {
+        showFeedback(error.message);
+      } finally {
+        submitButton.disabled = false;
+        submitButton.textContent = "Consultar fundo";
+      }
+    }
+
+    function renderFund(data) {
+      const segmentNames = { tijolo: "Tijolo", papel: "Papel", hibrido: "Híbrido", fof: "FoF" };
+      setText("result-symbol", data.symbol || "FII");
+      setText("result-name", data.name || "Nome não disponível");
+      setText("result-segment", segmentNames[data.segment] || "Segmento não informado");
+      setText("reference-date", data.asOfDate ? `Referência: ${data.asOfDate.slice(0, 10)}` : "Data de referência indisponível");
+      setText("pvp-value", data.pvp === null || data.pvp === undefined ? "N/D" : Number(data.pvp).toLocaleString("pt-BR", { minimumFractionDigits: 3, maximumFractionDigits: 3 }));
+      setText("price-value", formatMoney(data.price));
+      setText("nav-value", formatMoney(data.navPerShare));
+      setText("dy-value", formatPercent(data.dividendYield12m));
+      setText("return-value", formatPercent(data.monthlyReturn));
+
+      const evaluation = document.getElementById("evaluation");
+      evaluation.className = "evaluation";
+      if (data.evaluation.passes === null) {
+        evaluation.classList.add("neutral");
+        setText("evaluation-title", "Critério não definido");
+        setText("evaluation-copy", data.evaluation.rule);
+      } else {
+        evaluation.classList.add(data.evaluation.passes ? "good" : "bad");
+        setText("evaluation-title", data.evaluation.passes ? "Dentro do limite" : "Fora do limite");
+        setText("evaluation-copy", `${data.evaluation.message} Regra: ${data.evaluation.rule}.`);
+      }
+
+      const riskNote = document.getElementById("risk-note");
+      riskNote.classList.toggle("visible", data.symbol === "RBRR11");
+      if (data.symbol === "RBRR11") {
+        riskNote.textContent = "A queda de 14% mencionada é uma informação sua e não foi confirmada por este indicador. O P/VP atual ajuda a comparar preço e patrimônio, mas não permite concluir se há calotes estruturais. Confira inadimplência, renegociações, concentração e relatório gerencial antes de decidir.";
+      }
+    }
+
+    input.addEventListener("input", () => {
+      clearTimeout(searchTimer);
+      const query = input.value.trim();
+      if (query.length < 2) {
+        closeSuggestions();
+        return;
+      }
+      searchTimer = setTimeout(() => fetchSuggestions(query), 220);
+    });
+    form.addEventListener("submit", (event) => {
+      event.preventDefault();
+      loadFund(input.value);
+    });
+    document.querySelectorAll("[data-symbol]").forEach((button) => {
+      button.addEventListener("click", () => loadFund(button.dataset.symbol));
+    });
+    document.addEventListener("click", (event) => {
+      if (!event.target.closest(".input-wrap")) closeSuggestions();
+    });
+  </script>
+</body>
+</html>
