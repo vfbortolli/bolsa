@@ -389,6 +389,11 @@
     text-transform: uppercase;
 }
 
+.portfolio th abbr {
+    text-decoration: none;
+    cursor: help;
+}
+
 .portfolio td:first-child {
     font-weight: 700;
 }
