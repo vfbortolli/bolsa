@@ -450,9 +450,13 @@
 }
 
 .portfolio .row-actions button {
-    width: auto;
-    margin: 0 0 0 6px;
-    padding: 5px 9px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 30px;
+    height: 30px;
+    margin: 0 0 0 4px;
+    padding: 0;
     background: transparent;
     border: 1px solid var(--border);
     color: var(--text-main);
@@ -462,6 +466,21 @@
 
 .portfolio .row-actions button:hover {
     background: #34343d;
+}
+
+.portfolio .row-actions button svg {
+    width: 16px;
+    height: 16px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+
+.portfolio .row-actions button:focus-visible {
+    outline: 2px solid var(--primary);
+    outline-offset: 2px;
 }
 
 .portfolio .row-actions button.danger {

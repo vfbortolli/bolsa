@@ -156,12 +156,30 @@
         }
     }
 
-    function criarBotao(texto, classe, rotulo, aoClicar) {
+    const ICONES = {
+        editar: ["M12 20h9", "M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"],
+        excluir: ["M3 6h18", "M8 6V4h8v2", "M19 6l-1 14H6L5 6", "M10 11v6", "M14 11v6"],
+        salvar: ["M20 6 9 17l-5-5"],
+        cancelar: ["M18 6 6 18", "M6 6l12 12"]
+    };
+
+    function criarBotao(icone, classe, rotulo, aoClicar) {
         const botao = document.createElement("button");
         botao.type = "button";
-        botao.textContent = texto;
-        if (classe) botao.className = classe;
+        botao.dataset.acao = icone;
+        botao.className = `icon-button${classe ? ` ${classe}` : ""}`;
+        botao.title = rotulo;
         botao.setAttribute("aria-label", rotulo);
+        const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+        svg.setAttribute("viewBox", "0 0 24 24");
+        svg.setAttribute("aria-hidden", "true");
+        svg.setAttribute("focusable", "false");
+        ICONES[icone].forEach((caminho) => {
+            const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
+            path.setAttribute("d", caminho);
+            svg.appendChild(path);
+        });
+        botao.appendChild(svg);
         botao.addEventListener("click", aoClicar);
         return botao;
     }
@@ -262,8 +280,8 @@
         const acoes = document.createElement("td");
         acoes.className = "row-actions";
         const nome = posicao ? posicao.ativo : "o novo ativo";
-        acoes.appendChild(criarBotao("Salvar", "primary", `Salvar ${nome}`, () => concluirEdicao(campos)));
-        acoes.appendChild(criarBotao("Cancelar", "", `Cancelar edição de ${nome}`, cancelarEdicao));
+        acoes.appendChild(criarBotao("salvar", "primary", `Salvar ${nome}`, () => concluirEdicao(campos)));
+        acoes.appendChild(criarBotao("cancelar", "", `Cancelar edição de ${nome}`, cancelarEdicao));
         linha.appendChild(acoes);
         Object.values(campos).filter(Boolean).forEach((campo) => {
             campo.addEventListener("keydown", (event) => {
@@ -359,8 +377,8 @@
             }
             const acoes = document.createElement("td");
             acoes.className = "row-actions";
-            acoes.appendChild(criarBotao("Editar", "", `Editar ${ativo}`, () => iniciarEdicao(ativo)));
-            acoes.appendChild(criarBotao("Excluir", "danger", `Excluir ${ativo}`, () => excluirAtivo(ativo)));
+            acoes.appendChild(criarBotao("editar", "", `Editar ${ativo}`, () => iniciarEdicao(ativo)));
+            acoes.appendChild(criarBotao("excluir", "danger", `Excluir ${ativo}`, () => excluirAtivo(ativo)));
             linha.appendChild(acoes);
             posicoes.appendChild(linha);
         });

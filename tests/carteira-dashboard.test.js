@@ -15,6 +15,7 @@ function iniciarDashboard(carteira, cotacoes, { confirmar = true } = {}) {
             this.textContent = "";
             this.hidden = false;
             this.attributes = {};
+            this.dataset = {};
             const classes = new Set();
             this.classList = {
                 add: (...nomes) => nomes.forEach((nome) => classes.add(nome)),
@@ -38,7 +39,8 @@ function iniciarDashboard(carteira, cotacoes, { confirmar = true } = {}) {
             if (!elementos.has(id)) elementos.set(id, new Elemento());
             return elementos.get(id);
         },
-        createElement() { return new Elemento(); }
+        createElement() { return new Elemento(); },
+        createElementNS() { return new Elemento(); }
     };
     const dados = new Map([
         ["calculadora-covered-call-carteira-v1", JSON.stringify(carteira)],
@@ -131,7 +133,8 @@ test("resultados nulos e indisponíveis não entram nos filtros de sinal", () =>
 
 const linhaDe = (el, ticker) => el("lista-posicoes").children.find((linha) =>
     linha.children[0].textContent === ticker || linha.children[0].children[0]?.textContent === ticker);
-const botao = (linha, texto) => linha.children.at(-1).children.find((item) => item.textContent === texto);
+const ACOES = { Editar: "editar", Excluir: "excluir", Salvar: "salvar", Cancelar: "cancelar" };
+const botao = (linha, nome) => linha.children.at(-1).children.find((item) => item.dataset.acao === ACOES[nome]);
 
 test("cada linha tem editar e excluir, e a edição salva quantidade e PM na própria tabela", () => {
     const el = iniciarDashboard(carteira, cotacoes);
