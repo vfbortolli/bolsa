@@ -7,6 +7,7 @@
     <title>Histórico e notas XP | Bolsa</title>
     <link rel="stylesheet" href="calculadora.css">
     <link rel="stylesheet" href="carteira-dashboard.css">
+    <script defer src="eventos.js"></script>
     <script defer src="apuracao.js"></script>
     <script defer src="historico.js"></script>
 </head>
@@ -48,9 +49,39 @@
             </div>
         </section>
         <details class="notes-panel tax-panel">
+            <summary class="panel-toggle"><h2>Eventos societários</h2></summary>
+            <p>Registre conversões e liquidações que não aparecem nas notas. A carteira é recalculada a partir das notas e dos eventos, e a estimativa de IR passa a considerá-los.</p>
+            <ul>
+                <li><strong>Conversão:</strong> toda a posição de origem vira o ativo de destino na proporção informada e leva o custo total. O dinheiro recebido por unidade é tratado como venda com custo zero no mês do evento.</li>
+                <li><strong>Liquidação em cotas:</strong> a posição de origem é encerrada fora da apuração mensal, porque o IR foi retido na fonte em definitivo. O destino recebe as unidades inteiras ao custo unitário informado. A venda da fração em leilão, quando informada, entra como venda comum.</li>
+            </ul>
+            <form id="form-evento">
+                <div class="tax-fields">
+                    <div><label for="evento-tipo">Tipo</label><select id="evento-tipo" required><option value="conversao">Conversão</option><option value="liquidacao">Liquidação em cotas</option></select></div>
+                    <div><label for="evento-data">Data do evento</label><input id="evento-data" type="date" required></div>
+                    <div><label for="evento-origem">Ativo de origem</label><input id="evento-origem" type="text" maxlength="12" autocomplete="off" required></div>
+                    <div><label for="evento-destino">Ativo de destino</label><input id="evento-destino" type="text" maxlength="12" autocomplete="off" required></div>
+                    <div><label for="evento-fator">Unidades de destino por unidade de origem</label><input id="evento-fator" type="number" min="0" step="any" required></div>
+                    <div data-evento="conversao"><label for="evento-dinheiro">Dinheiro por unidade de origem (R$)</label><input id="evento-dinheiro" type="number" min="0" step="any" value="0"></div>
+                    <div data-evento="liquidacao" hidden><label for="evento-custo">Custo unitário das novas cotas (R$)</label><input id="evento-custo" type="number" min="0" step="any"></div>
+                    <div data-evento="liquidacao" hidden><label for="evento-leilao-data">Data do leilão da fração (opcional)</label><input id="evento-leilao-data" type="date"></div>
+                    <div data-evento="liquidacao" hidden><label for="evento-leilao-valor">Valor líquido do leilão da fração (R$, opcional)</label><input id="evento-leilao-valor" type="number" min="0" step="0.01"></div>
+                </div>
+                <button type="submit">Registrar evento</button>
+            </form>
+            <p id="status-eventos" role="status" aria-live="polite"></p>
+            <div class="table-wrap">
+                <table>
+                    <thead><tr><th scope="col">Data</th><th scope="col">Tipo</th><th scope="col">Origem → destino</th><th scope="col">Posição de origem</th><th scope="col">Recebido</th><th scope="col">Dinheiro / fração</th><th scope="col">Custo levado ao destino</th><th scope="col">Ações</th></tr></thead>
+                    <tbody id="lista-eventos"></tbody>
+                </table>
+                <p id="eventos-vazio" class="empty-state">Nenhum evento registrado.</p>
+            </div>
+        </details>
+        <details class="notes-panel tax-panel">
             <summary class="panel-toggle"><h2>Estimativa mensal de IR</h2></summary>
             <p>Operações comuns à vista de ações, FIIs e ETFs de ações. Não apura day trade, opções, BDRs ou ETFs de renda fixa; selecione “Outro / não abrangido” para esses ativos. Valores são apenas uma estimativa, não uma DARF oficial.</p>
-            <p>Os custos são estimados pela liquidação de cada nota. O IRRF retido nas vendas é separado dos custos e compensado automaticamente no mês da venda; históricos importados antes dessa separação precisam ser reimportados. Prejuízos, IRRF não utilizado no ano e imposto inferior a R$ 10 são calculados automaticamente desde a primeira nota importada, por isso o histórico precisa estar completo. Eventos societários e operações de outras corretoras não são considerados.</p>
+            <p>Os custos são estimados pela liquidação de cada nota. O IRRF retido nas vendas é separado dos custos e compensado automaticamente no mês da venda; históricos importados antes dessa separação precisam ser reimportados. Prejuízos, IRRF não utilizado no ano e imposto inferior a R$ 10 são calculados automaticamente desde a primeira nota importada, por isso o histórico precisa estar completo. Eventos societários entram somente quando registrados no painel acima; operações de outras corretoras não são consideradas.</p>
             <form id="form-apuracao">
                 <div class="tax-fields">
                     <div><label for="mes-apuracao">Mês de apuração</label><input id="mes-apuracao" type="month" required></div>

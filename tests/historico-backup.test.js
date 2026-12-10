@@ -60,7 +60,8 @@ function iniciar(armazenado, { confirmar = true } = {}) {
         document, window, Option: class { constructor(t, v) { this.textContent = t; this.value = v; } },
         Blob: class { constructor(partes) { this.texto = partes.join(""); blobs.push(this); } },
         URL: { createObjectURL: () => "blob:x", revokeObjectURL() {} },
-        setTimeout: (fn) => fn()
+        setTimeout: (fn) => fn(),
+        Eventos: require("../web/eventos.js")
     };
     const codigo = fs.readFileSync(path.join(__dirname, "..", "web", "historico.js"), "utf8");
     vm.runInNewContext(codigo, contexto);
@@ -117,4 +118,26 @@ test("recusa arquivos inválidos ou cancelados sem alterar os dados", async () =
     const valido = JSON.stringify({ formato: "bolsa-backup", versao: 1, carteira: null, historico: [], tipos: null });
     const { dados } = await restaurar(original, valido, { confirmar: false });
     assert.equal(dados.get(CHAVES.historico), original[CHAVES.historico]);
+});
+
+test("backup inclui e restaura eventos societários e aceita backups antigos sem eles", async () => {
+    const chaveEventos = "calculadora-covered-call-eventos-v1";
+    const eventos = [{ tipo: "conversao", data: "2025-02-01", origem: "TEST3", destino: "NOVA3", fator: 1, dinheiroPorUnidade: 0 }];
+    const { el, blobs } = iniciar({
+        [CHAVES.historico]: JSON.stringify(historico),
+        [chaveEventos]: JSON.stringify(eventos)
+    });
+    el("exportar-backup").listeners.click();
+    assert.deepEqual(JSON.parse(blobs[0].texto).eventos, eventos);
+
+    const comEventos = { formato: "bolsa-backup", versao: 1, carteira, historico, tipos: null, eventos };
+    const restaurado = await restaurar({}, JSON.stringify(comEventos));
+    assert.deepEqual(JSON.parse(restaurado.dados.get(chaveEventos)), eventos);
+
+    const antigo = { formato: "bolsa-backup", versao: 1, carteira, historico, tipos: null };
+    const semEventos = await restaurar({ [chaveEventos]: JSON.stringify(eventos) }, JSON.stringify(antigo));
+    assert.equal(semEventos.dados.has(chaveEventos), false);
+
+    const invalido = await restaurar({}, JSON.stringify({ ...comEventos, eventos: [{ tipo: "x" }] }));
+    assert.ok(invalido.el("status-backup").classes.has("error"));
 });

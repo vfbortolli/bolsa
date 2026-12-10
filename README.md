@@ -51,17 +51,26 @@ O workflow `.github/workflows/testes.yml` roda as duas suítes a cada push na `m
 
 ## Dados no navegador e backup
 
-Carteira, histórico, classificações fiscais e cotações ficam no `localStorage` do navegador. Esses dados não são enviados ao site, não acompanham o usuário entre dispositivos e podem ser apagados ao limpar os dados do navegador.
+Carteira, histórico, classificações fiscais, eventos societários e cotações ficam no `localStorage` do navegador. Esses dados não são enviados ao site, não acompanham o usuário entre dispositivos e podem ser apagados ao limpar os dados do navegador.
 
-Em “Histórico e notas”, a seção **Backup dos dados** exporta carteira, histórico e classificações para um arquivo JSON e restaura esse arquivo depois, inclusive em outro navegador. A restauração substitui os dados atuais após confirmação. As cotações não entram no backup. O arquivo contém sua carteira e suas operações: guarde-o em local seguro.
+Em “Histórico e notas”, a seção **Backup dos dados** exporta carteira, histórico, classificações e eventos societários para um arquivo JSON e restaura esse arquivo depois, inclusive em outro navegador. A restauração substitui os dados atuais após confirmação. As cotações não entram no backup. O arquivo contém sua carteira e suas operações: guarde-o em local seguro.
 
 ## Notas da XP
 
-Em “Histórico e notas”, selecione a pasta de notas XP para calcular posições e consultar compras e vendas por data, ativo, preço negociado e custos rateados. Os PDFs são processados pelo servidor e não são armazenados. A importação substitui carteira e histórico após confirmação, portanto selecione todas as notas necessárias a cada importação. O cálculo considera apenas as operações incluídas e não incorpora transferências ou eventos societários ausentes das notas.
+Em “Histórico e notas”, selecione a pasta de notas XP para calcular posições e consultar compras e vendas por data, ativo, preço negociado e custos rateados. Os PDFs são processados pelo servidor e não são armazenados. A importação substitui carteira e histórico após confirmação, portanto selecione todas as notas necessárias a cada importação. O cálculo considera apenas as operações incluídas e os eventos societários registrados; transferências não são incorporadas.
 
 O ticker é lido da especificação da nota. Quando a nota não traz o ticker, ele é deduzido do nome de pregão exato e da classe (ON, PN, PNB, UNT, CI) pela tabela `TICKERS_POR_NOME` em `servidor/carteira_notas.py`. Um ativo fora da tabela gera erro em vez de um palpite: inclua-o na tabela.
 
 Os custos de cada nota são a diferença entre o valor líquido e o valor negociado, rateados pelo valor de cada operação. Uma liquidação que indique custo negativo é rejeitada. O IRRF retido nas vendas é separado dos custos e registrado em cada venda. Na mesma data, compras são processadas antes de vendas, porque a ordem entre notas diferentes do mesmo dia não é conhecida.
+
+## Eventos societários
+
+Conversões e liquidações não aparecem nas notas e são registradas em “Histórico e notas”, no painel **Eventos societários**. Ao registrar, excluir um evento ou importar notas, a carteira é recalculada a partir das notas e dos eventos, substituindo edições manuais.
+
+- **Conversão:** toda a posição de origem vira o ativo de destino na proporção informada e leva o custo total (o preço médio é herdado). O dinheiro pago por unidade é tratado como venda com custo zero no mês do evento e entra no limite de R$ 20 mil de vendas de ações. A proporção precisa resultar em quantidade inteira.
+- **Liquidação em cotas:** a posição de origem é encerrada sem entrar na apuração mensal, pois o IR foi retido na fonte em definitivo. O destino recebe a parte inteira de posição × proporção ao custo unitário informado pela administradora. A fração, quando o leilão é informado, vira venda comum com esse custo.
+
+A tabela de eventos mostra a quantidade de origem, o recebido, o dinheiro ou a fração e o custo levado ao destino: confira com o extrato da corretora. O tratamento fiscal de cada evento é uma escolha do usuário; confirme com a Receita Federal ou profissional habilitado.
 
 ## Estimativa mensal de IR
 
@@ -73,7 +82,7 @@ Na tela de histórico há uma estimativa mensal de IR para operações comuns à
 - Imposto inferior a R$ 10 é somado aos meses seguintes até atingir o mínimo.
 - Quando há valor a recolher, a tela mostra os dados para o Sicalc: código 6015, período de apuração (último dia do mês), vencimento (último dia útil do mês seguinte, considerando só fins de semana) e valor do principal. Não calcula multa nem juros e supõe que as DARFs anteriores foram pagas.
 - Compra e venda do mesmo ativo no mesmo dia ou operações em outros mercados bloqueiam a estimativa.
-- Day trade, opções, BDRs, ETFs de renda fixa e eventos societários não são calculados.
+- Eventos societários entram somente quando registrados. Day trade, opções, BDRs e ETFs de renda fixa não são calculados.
 
 O resultado não é uma DARF oficial e exige conferência, inclusive quanto a operações em outras corretoras e histórico completo; consulte a Receita Federal ou profissional habilitado.
 

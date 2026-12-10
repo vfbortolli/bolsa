@@ -1,8 +1,9 @@
 (function (root, factory) {
-    const apuracao = factory();
+    const eventos = typeof module !== "undefined" && module.exports ? require("./eventos.js") : root.Eventos;
+    const apuracao = factory(eventos);
     if (typeof module !== "undefined" && module.exports) module.exports = apuracao;
     else root.Apuracao = apuracao;
-}(globalThis, function () {
+}(globalThis, function (Eventos) {
     "use strict";
 
     const CODIGO_DARF = "6015";
@@ -26,58 +27,53 @@
         return formatarData(data);
     }
 
-    // Percorre o histórico e soma, por mês, o resultado das vendas por tipo.
-    function resultadosMensais(trades, tipos, mes) {
-        const operacoes = trades.filter((item) => item.date.slice(0, 7) <= mes)
-            .slice().sort((a, b) => a.date.localeCompare(b.date));
-        if (!operacoes.length) throw new Error("Não há operações importadas até o mês selecionado.");
+    // Percorre notas e eventos societários e soma, por mês, o resultado das vendas por tipo.
+    function resultadosMensais(trades, eventos, tipos, mes) {
+        if (!trades.some((item) => item.date.slice(0, 7) <= mes)) {
+            throw new Error("Não há operações importadas até o mês selecionado.");
+        }
         const ladosPorDia = new Map();
-        const posicoes = new Map();
-        const meses = new Map();
-
-        for (const item of operacoes) {
-            if (!["VISTA", "FRACIONARIO"].includes(item.market)) {
-                throw new Error("Há operações sem identificação de mercado ou fora do mercado à vista. Reimporte as notas e confira operações não abrangidas.");
-            }
-            const tipo = tipos[item.ticker];
+        const tipoDe = (ticker) => {
+            const tipo = tipos[ticker];
             if (!["acao", "etf", "fii"].includes(tipo)) {
-                throw new Error(`Classifique ${item.ticker} como ação, ETF de ações ou FII; outros tipos não são abrangidos.`);
+                throw new Error(`Classifique ${ticker} como ação, ETF de ações ou FII; outros tipos não são abrangidos.`);
             }
-            const chave = `${item.date}:${item.ticker}`;
-            const ladoAnterior = ladosPorDia.get(chave);
-            if (ladoAnterior && ladoAnterior !== item.side) {
-                throw new Error(`Possível day trade de ${item.ticker} em ${item.date.split("-").reverse().join("/")}. Esta apuração não contempla day trade.`);
-            }
-            ladosPorDia.set(chave, item.side);
-            const posicao = posicoes.get(item.ticker) || { quantidade: 0, custo: 0 };
-            if (item.side === "C") {
-                posicao.quantidade += item.quantity;
-                posicao.custo += item.value + item.fees;
-            } else {
-                if (item.quantity > posicao.quantidade) {
-                    throw new Error(`Falta histórico de compras para ${item.ticker}.`);
+            return tipo;
+        };
+        const { vendas } = Eventos.percorrer({
+            trades, eventos, ate: mes,
+            aoOperar(item) {
+                if (!["VISTA", "FRACIONARIO"].includes(item.market)) {
+                    throw new Error("Há operações sem identificação de mercado ou fora do mercado à vista. Reimporte as notas e confira operações não abrangidas.");
                 }
-                const custo = posicao.custo * item.quantity / posicao.quantidade;
-                const mesVenda = item.date.slice(0, 7);
-                const dados = meses.get(mesVenda) || { resultados: { acao: 0, etf: 0, fii: 0 }, vendasAcoes: 0, irrfNotas: 0 };
-                dados.resultados[tipo] += item.value - item.fees - custo;
-                dados.irrfNotas += item.irrf || 0;
-                if (tipo === "acao") dados.vendasAcoes += item.value;
-                meses.set(mesVenda, dados);
-                posicao.quantidade -= item.quantity;
-                posicao.custo = posicao.quantidade ? posicao.custo - custo : 0;
+                tipoDe(item.ticker);
+                const chave = `${item.date}:${item.ticker}`;
+                const ladoAnterior = ladosPorDia.get(chave);
+                if (ladoAnterior && ladoAnterior !== item.side) {
+                    throw new Error(`Possível day trade de ${item.ticker} em ${item.date.split("-").reverse().join("/")}. Esta apuração não contempla day trade.`);
+                }
+                ladosPorDia.set(chave, item.side);
             }
-            posicoes.set(item.ticker, posicao);
+        });
+        const meses = new Map();
+        for (const venda of vendas) {
+            const tipo = tipoDe(venda.ticker);
+            const mesVenda = venda.data.slice(0, 7);
+            const dados = meses.get(mesVenda) || { resultados: { acao: 0, etf: 0, fii: 0 }, vendasAcoes: 0, irrfNotas: 0 };
+            dados.resultados[tipo] += venda.resultado;
+            dados.irrfNotas += venda.irrf;
+            if (tipo === "acao") dados.vendasAcoes += venda.valor;
+            meses.set(mesVenda, dados);
         }
         return meses;
     }
 
     // Apura o mês informado encadeando, desde a primeira venda, prejuízos,
     // IRRF não utilizado (dentro do ano-calendário) e imposto inferior a R$ 10.
-    function calcular({ trades, tipos, mes }) {
+    function calcular({ trades, eventos = [], tipos, mes }) {
         if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(mes)) throw new Error("Informe um mês válido.");
         if (!Array.isArray(trades) || !trades.length) throw new Error("Importe as notas antes de calcular.");
-        const meses = resultadosMensais(trades, tipos, mes);
+        const meses = resultadosMensais(trades, eventos, tipos, mes);
         const ordem = [...new Set([...meses.keys(), mes])].sort();
 
         let perdasComuns = 0;

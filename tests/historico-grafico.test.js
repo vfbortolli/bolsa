@@ -54,7 +54,7 @@ function iniciarHistorico(operacoes) {
         addEventListener() {}
     };
     const codigo = fs.readFileSync(path.join(__dirname, "..", "web", "historico.js"), "utf8");
-    vm.runInNewContext(codigo, { document, window, Option: Opcao });
+    vm.runInNewContext(codigo, { document, window, Option: Opcao, Eventos: require("../web/eventos.js") });
     return (id) => document.getElementById(id);
 }
 
