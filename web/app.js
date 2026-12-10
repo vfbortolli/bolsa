@@ -4,7 +4,6 @@ const STORAGE_KEY = "calculadora-covered-call-carteira-v1";
 const campoAtivo = document.getElementById("ativo");
 const campoPrecoMedio = document.getElementById("precoMedio");
 const listaAtivos = document.getElementById("ativos-carteira");
-const listaCarteira = document.getElementById("lista-carteira");
 const mensagem = document.getElementById("mensagem");
 const resultados = document.getElementById("results");
 const alertaSobra = document.getElementById("alert-sobra");
@@ -217,20 +216,6 @@ function carregarCarteira() {
     }
 }
 
-function salvarCarteira(novaCarteira) {
-    try {
-        window.localStorage.setItem(STORAGE_KEY, JSON.stringify(novaCarteira));
-        carteira = novaCarteira;
-        mostrarMensagem("");
-        renderizarCarteira();
-        mostrarAtivos(false);
-        return true;
-    } catch (error) {
-        mostrarMensagem(`Não foi possível salvar a carteira neste navegador: ${error.message}`);
-        return false;
-    }
-}
-
 function formatarMoeda(valor) {
     return valor.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
 }
@@ -283,81 +268,6 @@ function selecionarAtivo(indice) {
     fecharLista();
     campoAtivo.focus();
 }
-
-function renderizarCarteira() {
-    listaCarteira.replaceChildren();
-
-    carteira.forEach(({ ativo, precoMedio }) => {
-        const item = document.createElement("li");
-        const texto = document.createElement("span");
-        const remover = document.createElement("button");
-        item.className = "item-carteira";
-        const quantidade = carteira.find((investimento) => investimento.ativo === ativo)?.quantidade;
-        texto.textContent = `${ativo}${quantidade ? ` — ${quantidade} un.` : ""} — PM ${formatarMoeda(precoMedio)}`;
-        remover.type = "button";
-        remover.textContent = "Remover";
-        remover.setAttribute("aria-label", `Remover ${ativo} da carteira`);
-        remover.addEventListener("click", () => {
-            const novaCarteira = carteira.filter((investimento) => investimento.ativo !== ativo);
-            salvarCarteira(novaCarteira);
-            if (campoAtivo.value.trim().toUpperCase() === ativo) {
-                campoPrecoMedio.value = "";
-                resultados.hidden = true;
-                alertaSobra.hidden = true;
-            }
-        });
-        item.append(texto, remover);
-        listaCarteira.appendChild(item);
-    });
-}
-
-document.getElementById("form-carteira").addEventListener("submit", (event) => {
-    event.preventDefault();
-    const ticker = document.getElementById("novo-ativo").value.trim().toUpperCase();
-    const precoMedio = Number(document.getElementById("novo-preco-medio").value);
-
-    try {
-        const investimento = normalizarAtivo({ ativo: ticker, precoMedio });
-        if (carteira.some(({ ativo }) => ativo === ticker)) {
-            throw new Error("Esse ticker já está na carteira.");
-        }
-
-        if (salvarCarteira([...carteira, investimento])) {
-            event.currentTarget.reset();
-        }
-    } catch (error) {
-        mostrarMensagem(error.message);
-    }
-});
-
-document.getElementById("form-importacao").addEventListener("submit", async (event) => {
-    event.preventDefault();
-    const form = event.currentTarget;
-    const arquivo = document.getElementById("arquivo-carteira").files[0];
-    if (!arquivo) {
-        mostrarMensagem("Selecione um arquivo CSV para importar.");
-        return;
-    }
-
-    try {
-        const ativosImportados = CarteiraCsv.lerCarteiraCsv(await arquivo.text());
-        const carteiraMesclada = new Map(carteira.map((investimento) => [investimento.ativo, investimento]));
-        ativosImportados.forEach((investimento) => {
-            const atual = carteiraMesclada.get(investimento.ativo);
-            if (atual?.quantidade && investimento.quantidade === undefined) {
-                investimento.quantidade = atual.quantidade;
-            }
-            carteiraMesclada.set(investimento.ativo, investimento);
-        });
-
-        if (salvarCarteira([...carteiraMesclada.values()])) {
-            form.reset();
-            mostrarMensagem(`${ativosImportados.length} ativo(s) importado(s) com sucesso.`);
-        }
-    } catch (error) {
-        mostrarMensagem(`Não foi possível importar o CSV: ${error.message}`);
-    }
-});
 
 document.getElementById("calculadora-form").addEventListener("submit", (event) => {
     event.preventDefault();
@@ -445,8 +355,10 @@ campoAtivo.addEventListener("keydown", (event) => {
     }
 });
 listaAtivos.addEventListener("pointerdown", (event) => event.preventDefault());
+window.addEventListener("storage", (event) => {
+    if (event.key === STORAGE_KEY) carteira = carregarCarteira();
+});
 document.addEventListener("pointerdown", (event) => {
     if (!seletorAtivo.contains(event.target)) fecharLista();
 });
 
-renderizarCarteira();

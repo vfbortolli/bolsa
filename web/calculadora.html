@@ -6,7 +6,6 @@
     <title>Calculadora de Covered Call</title>
     <link rel="stylesheet" href="calculadora.css">
     <script defer src="calculos.js"></script>
-    <script defer src="carteira-csv.js"></script>
     <script defer src="app.js"></script>
 </head>
 <body>
@@ -18,30 +17,7 @@
             <a href="calculadora.html" aria-current="page">Calculadora</a>
         </nav>
         <h1>Calculadora de Covered Call</h1>
-        <p class="help-text"><a href="carteira.html">Ver minha carteira de ações e FIIs</a></p>
-
-        <details class="carteira">
-            <summary>Minha carteira (salva neste navegador)</summary>
-            <p class="help-text">Os dados ficam neste navegador e não são enviados a um servidor.</p>
-            <form id="form-carteira" class="input-group">
-                <div>
-                    <label for="novo-ativo">Ticker</label>
-                    <input type="text" id="novo-ativo" maxlength="20" placeholder="Ex: BBAS3" required>
-                </div>
-                <div>
-                    <label for="novo-preco-medio">Preço médio (R$)</label>
-                    <input type="number" id="novo-preco-medio" min="0.01" step="0.01" placeholder="Ex: 17,93" required>
-                </div>
-                <button class="input-full" type="submit">Adicionar ativo</button>
-            </form>
-            <form id="form-importacao" class="importacao">
-                <label for="arquivo-carteira">Importar carteira CSV</label>
-                <input type="file" id="arquivo-carteira" accept=".csv,text/csv" required>
-                <p class="help-text">Formato: ativo;preco_medio — valores como 17,93. A importação adiciona ou atualiza tickers, sem remover os demais.</p>
-                <button type="submit">Importar CSV</button>
-            </form>
-            <ul id="lista-carteira" class="lista-carteira" aria-label="Ativos salvos"></ul>
-        </details>
+        <p class="help-text">Os ativos e preços médios vêm da <a href="carteira.html">sua carteira</a>, onde você pode adicionar, editar e excluir posições.</p>
 
         <form id="calculadora-form">
             <div class="input-group">

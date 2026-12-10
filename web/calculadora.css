@@ -149,36 +149,12 @@ select:disabled {
     opacity: .6;
 }
 
-.carteira {
-    margin-bottom: 22px;
-    padding: 14px;
-    background: var(--bg-color);
-    border: 1px solid var(--border);
-    border-radius: 6px;
-}
-
-.carteira summary {
-    cursor: pointer;
-    font-weight: 600;
-}
-
 .help-text {
     margin: 12px 0;
     color: var(--text-muted);
     font-size: 13px;
 }
 
-.importacao {
-    margin: 18px 0;
-    padding-top: 15px;
-    border-top: 1px solid var(--border);
-}
-
-.importacao input[type="file"] {
-    font-size: 14px;
-}
-
-.lista-carteira,
 .lista-ativos {
     width: 100%;
     max-height: 160px;
@@ -191,12 +167,10 @@ select:disabled {
     border-radius: 6px;
 }
 
-.lista-carteira:empty,
 .lista-ativos[hidden] {
     display: none;
 }
 
-.item-carteira,
 .opcao-ativo {
     display: flex;
     justify-content: space-between;
@@ -221,19 +195,6 @@ select:disabled {
     color: var(--text-muted);
     font-size: 13px;
     font-weight: normal;
-}
-
-.item-carteira button {
-    width: auto;
-    margin: 0;
-    padding: 5px 9px;
-    background: transparent;
-    color: var(--danger);
-    font-size: 13px;
-}
-
-.item-carteira button:hover {
-    background: #34343d;
 }
 
 .results {

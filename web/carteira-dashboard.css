@@ -416,8 +416,72 @@
     outline-offset: 3px;
 }
 
-.portfolio td:last-child {
+.portfolio td:nth-child(9) {
     color: var(--text-muted);
+}
+
+.quote-actions button.secondary {
+    background: transparent;
+    border: 1px solid var(--border);
+    color: var(--text-main);
+}
+
+.quote-actions button.secondary:hover:not(:disabled) {
+    background: #34343d;
+}
+
+.visually-hidden {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+}
+
+.portfolio .row-actions {
+    white-space: nowrap;
+    text-align: right;
+}
+
+.portfolio .row-actions button {
+    width: auto;
+    margin: 0 0 0 6px;
+    padding: 5px 9px;
+    background: transparent;
+    border: 1px solid var(--border);
+    color: var(--text-main);
+    font-size: 12px;
+    font-weight: 600;
+}
+
+.portfolio .row-actions button:hover {
+    background: #34343d;
+}
+
+.portfolio .row-actions button.danger {
+    color: var(--danger);
+}
+
+.portfolio .row-actions button.primary {
+    background: var(--primary);
+    border-color: var(--primary);
+    color: white;
+}
+
+.portfolio .row-actions button.primary:hover {
+    background: var(--primary-hover);
+}
+
+.portfolio tr.editing td {
+    background: #1a1a20;
+}
+
+.portfolio tr.editing input {
+    width: 100%;
+    min-width: 84px;
+    padding: 6px 8px;
+    font-size: 13px;
 }
 
 .empty-state {

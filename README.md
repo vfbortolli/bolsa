@@ -78,6 +78,10 @@ A classificação sugere automaticamente ações, units e FIIs pelo catálogo p�
 
 ## Carteira
 
+A carteira é editada na própria tabela de posições. “Adicionar ativo” abre uma linha nova no topo da tabela; em cada posição, “Editar” permite alterar a quantidade e o preço médio, e “Excluir” remove o ativo após confirmação. Enter salva e Esc cancela a edição. Quando o preço médio é alterado manualmente, a origem do PM passa a ser “Editado manualmente”.
+
+“Importar CSV” lê um arquivo separado por ponto e vírgula, com vírgula decimal, colunas `ativo` e `preco_medio` e a coluna opcional `quantidade`. A importação mescla os dados: tickers já existentes têm o preço médio atualizado (e mantêm a quantidade, se o CSV não trouxer essa coluna), e os demais ativos são preservados.
+
 Na tela de posições, use “Consultar cotações” para buscar manualmente os preços na brapi. A cotação, o horário e os cálculos ficam salvos neste navegador; consulte novamente para atualizar. Valor atual e resultado não realizado são calculados quando a quantidade está cadastrada. A disponibilidade depende do plano da brapi.
 
 Filtre as posições por trecho do ticker, tipo e resultado positivo ou negativo. Os totais ao final da tabela acompanham os filtros e incluem somente posições com cotação e quantidade informadas; resultados iguais a zero não entram nos filtros positivo ou negativo.
@@ -86,7 +90,7 @@ Clique no ticker de uma posição com cotação para abrir o simulador com o ati
 
 ## Calculadora de covered call
 
-Para importar a carteira, use o arquivo `carteira.csv` na seção “Minha carteira”. O formato é separado por ponto e vírgula, usa vírgula decimal e aceita a coluna opcional `quantidade`. A importação mescla os dados: tickers já existentes têm o preço médio atualizado, e os demais ativos são preservados.
+A calculadora usa os ativos e preços médios da carteira para preencher o formulário; a edição da carteira é feita na tela Carteira.
 
 A consulta de vencimentos e calls exige o servidor; a simulação manual funciona também com o arquivo aberto diretamente.
 

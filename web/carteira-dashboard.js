@@ -28,8 +28,14 @@
     const resultadoSimulacao = document.getElementById("resultado-simulacao");
     const erroSimulacao = document.getElementById("erro-simulacao");
     const semPosicoesSimulacao = document.getElementById("sem-posicoes-simulacao");
+    const statusCarteira = document.getElementById("status-carteira");
+    const botaoAdicionar = document.getElementById("adicionar-ativo");
+    const arquivoCarteira = document.getElementById("arquivo-carteira");
+    const TICKER_VALIDO = /^[A-Z0-9]{4,12}$/;
     let cotacoes = new Map();
     let consultandoCotacoes = false;
+    // null: nenhuma linha em edição; { ativo: null }: novo ativo; { ativo: "XXXX3" }: edição.
+    let edicao = null;
 
     function formatarMoeda(valor) {
         return valor.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
@@ -134,8 +140,153 @@
         }
     }
 
+    function informarCarteira(texto, falhou = false) {
+        statusCarteira.textContent = texto;
+        if (falhou) statusCarteira.classList.add("error");
+        else statusCarteira.classList.remove("error");
+    }
+
+    function salvarCarteira(novaCarteira) {
+        try {
+            window.localStorage.setItem(STORAGE_KEY, JSON.stringify(novaCarteira));
+            return true;
+        } catch (falha) {
+            informarCarteira(`Não foi possível salvar a carteira neste navegador: ${falha.message}`, true);
+            return false;
+        }
+    }
+
+    function criarBotao(texto, classe, rotulo, aoClicar) {
+        const botao = document.createElement("button");
+        botao.type = "button";
+        botao.textContent = texto;
+        if (classe) botao.className = classe;
+        botao.setAttribute("aria-label", rotulo);
+        botao.addEventListener("click", aoClicar);
+        return botao;
+    }
+
+    function criarCampo(rotulo, valor, atributos) {
+        const campo = document.createElement("input");
+        Object.entries(atributos).forEach(([chave, valorAtributo]) => campo.setAttribute(chave, valorAtributo));
+        campo.setAttribute("aria-label", rotulo);
+        campo.value = valor;
+        return campo;
+    }
+
+    function iniciarEdicao(ativo) {
+        edicao = { ativo };
+        informarCarteira("");
+        renderizar();
+    }
+
+    function cancelarEdicao() {
+        edicao = null;
+        informarCarteira("");
+        renderizar();
+    }
+
+    function concluirEdicao(campos) {
+        const carteira = carregarPosicoes();
+        const original = edicao.ativo;
+        const ticker = (original ?? campos.ticker.value).trim().toUpperCase();
+        const textoQuantidade = campos.quantidade.value.trim();
+        const precoMedio = Number(campos.precoMedio.value.replace(",", "."));
+        const quantidade = textoQuantidade === "" ? undefined : Number(textoQuantidade.replace(",", "."));
+        if (!TICKER_VALIDO.test(ticker)) {
+            informarCarteira("Informe um ticker válido, como BBAS3 ou HGLG11.", true);
+            return;
+        }
+        if (original === null && carteira.some(({ ativo }) => ativo === ticker)) {
+            informarCarteira(`${ticker} já está na carteira; use “Editar” na linha dele.`, true);
+            return;
+        }
+        if (!Number.isFinite(precoMedio) || precoMedio <= 0) {
+            informarCarteira("Informe um preço médio maior que zero.", true);
+            return;
+        }
+        if (quantidade !== undefined && (!Number.isFinite(quantidade) || quantidade <= 0)) {
+            informarCarteira("A quantidade deve ser maior que zero ou ficar em branco.", true);
+            return;
+        }
+
+        const anterior = carteira.find(({ ativo }) => ativo === ticker);
+        const posicao = { ativo: ticker, precoMedio };
+        if (quantidade !== undefined) posicao.quantidade = quantidade;
+        const origem = anterior && anterior.precoMedio === precoMedio ? anterior.origemPm : "Editado manualmente";
+        if (origem) posicao.origemPm = origem;
+        const novaCarteira = anterior
+            ? carteira.map((item) => (item.ativo === ticker ? posicao : item))
+            : [...carteira, posicao];
+        if (!salvarCarteira(novaCarteira)) return;
+        edicao = null;
+        informarCarteira(anterior ? `${ticker} atualizado.` : `${ticker} adicionado à carteira.`);
+        renderizar();
+    }
+
+    function excluirAtivo(ativo) {
+        if (!window.confirm(`Excluir ${ativo} da carteira salva neste navegador?`)) return;
+        if (!salvarCarteira(carregarPosicoes().filter((item) => item.ativo !== ativo))) return;
+        if (edicao && edicao.ativo === ativo) edicao = null;
+        informarCarteira(`${ativo} excluído da carteira.`);
+        renderizar();
+    }
+
+    function criarLinhaEdicao(posicao) {
+        const linha = document.createElement("tr");
+        linha.classList.add("editing");
+        const ticker = posicao ? null : criarCampo("Ticker", "", {
+            type: "text", maxlength: "12", placeholder: "Ex: BBAS3", autocomplete: "off"
+        });
+        const campos = {
+            ticker,
+            quantidade: criarCampo("Quantidade", posicao && posicao.quantidade !== undefined ? String(posicao.quantidade) : "", {
+                type: "number", min: "0", step: "any", placeholder: "Opcional"
+            }),
+            precoMedio: criarCampo("Preço médio", posicao ? String(posicao.precoMedio) : "", {
+                type: "number", min: "0", step: "any", placeholder: "Ex: 17,93"
+            })
+        };
+        const celula = (conteudo) => {
+            const td = document.createElement("td");
+            if (typeof conteudo === "string") td.textContent = conteudo;
+            else td.appendChild(conteudo);
+            linha.appendChild(td);
+            return td;
+        };
+        celula(ticker || posicao.ativo);
+        celula(posicao ? tipoAtivo(posicao.ativo) : "—");
+        celula(campos.quantidade);
+        celula(campos.precoMedio);
+        for (let indice = 0; indice < 5; indice += 1) celula("—");
+        const acoes = document.createElement("td");
+        acoes.className = "row-actions";
+        const nome = posicao ? posicao.ativo : "o novo ativo";
+        acoes.appendChild(criarBotao("Salvar", "primary", `Salvar ${nome}`, () => concluirEdicao(campos)));
+        acoes.appendChild(criarBotao("Cancelar", "", `Cancelar edição de ${nome}`, cancelarEdicao));
+        linha.appendChild(acoes);
+        Object.values(campos).filter(Boolean).forEach((campo) => {
+            campo.addEventListener("keydown", (event) => {
+                if (event.key === "Enter") {
+                    event.preventDefault();
+                    concluirEdicao(campos);
+                } else if (event.key === "Escape") {
+                    cancelarEdicao();
+                }
+            });
+        });
+        linha.primeiroCampo = ticker || campos.quantidade;
+        return linha;
+    }
+
     function renderizarPosicoes(carteira) {
         posicoes.replaceChildren();
+        if (edicao && edicao.ativo !== null && !carteira.some(({ ativo }) => ativo === edicao.ativo)) edicao = null;
+        let linhaEditada = null;
+        if (edicao && edicao.ativo === null) {
+            linhaEditada = criarLinhaEdicao(null);
+            posicoes.appendChild(linhaEditada);
+        }
         const busca = filtroAtivo.value.trim().toUpperCase();
         const exibidas = carteira.map((posicao) => {
             const cotacao = cotacoes.get(posicao.ativo);
@@ -155,6 +306,11 @@
         );
 
         exibidas.forEach(({ ativo, precoMedio, quantidade, origemPm, cotacao, valorAtual, resultado }) => {
+            if (edicao && edicao.ativo === ativo) {
+                linhaEditada = criarLinhaEdicao({ ativo, precoMedio, quantidade });
+                posicoes.appendChild(linhaEditada);
+                return;
+            }
             const linha = document.createElement("tr");
             const valores = [
                 ativo,
@@ -201,10 +357,16 @@
             if (resultado !== undefined) {
                 linha.cells[6].classList.add(resultado >= 0 ? "quote-positive" : "quote-negative");
             }
+            const acoes = document.createElement("td");
+            acoes.className = "row-actions";
+            acoes.appendChild(criarBotao("Editar", "", `Editar ${ativo}`, () => iniciarEdicao(ativo)));
+            acoes.appendChild(criarBotao("Excluir", "danger", `Excluir ${ativo}`, () => excluirAtivo(ativo)));
+            linha.appendChild(acoes);
             posicoes.appendChild(linha);
         });
+        if (linhaEditada && linhaEditada.primeiroCampo.focus) linhaEditada.primeiroCampo.focus();
 
-        vazio.hidden = carteira.length > 0;
+        vazio.hidden = carteira.length > 0 || edicao !== null;
         semResultados.hidden = carteira.length === 0 || exibidas.length > 0;
         totalPosicoes.hidden = exibidas.length === 0;
         const calculadas = exibidas.filter(({ resultado }) => resultado !== undefined);
@@ -228,6 +390,7 @@
         document.getElementById("total-fundos").textContent = String(tipos.filter((tipo) => tipo === "FII / ETF").length);
         renderizarPosicoes(carteira);
         botaoCotacoes.disabled = carteira.length === 0 || consultandoCotacoes || !cotacoesDisponiveis;
+        botaoAdicionar.disabled = edicao !== null && edicao.ativo === null;
         renderizarAtivosSimulacao(carteira);
     }
 
@@ -376,6 +539,33 @@
             erroSimulacao.textContent = erroCalculo.message;
             erroSimulacao.hidden = false;
             resultadoSimulacao.hidden = true;
+        }
+    });
+
+    botaoAdicionar.addEventListener("click", () => iniciarEdicao(null));
+
+    document.getElementById("importar-csv").addEventListener("click", () => arquivoCarteira.click());
+    arquivoCarteira.addEventListener("change", async () => {
+        const arquivo = arquivoCarteira.files[0];
+        if (!arquivo) return;
+        try {
+            const importados = CarteiraCsv.lerCarteiraCsv(await arquivo.text());
+            const mesclada = new Map(carregarPosicoes().map((posicao) => [posicao.ativo, posicao]));
+            importados.forEach((posicao) => {
+                const atual = mesclada.get(posicao.ativo);
+                if (atual && atual.quantidade !== undefined && posicao.quantidade === undefined) {
+                    posicao.quantidade = atual.quantidade;
+                }
+                mesclada.set(posicao.ativo, { ...posicao, origemPm: "CSV importado" });
+            });
+            if (salvarCarteira([...mesclada.values()])) {
+                informarCarteira(`${importados.length} ativo(s) importado(s) do CSV.`);
+                renderizar();
+            }
+        } catch (falha) {
+            informarCarteira(`Não foi possível importar o CSV: ${falha.message}`, true);
+        } finally {
+            arquivoCarteira.value = "";
         }
     });
 
