@@ -50,33 +50,25 @@
         <details class="notes-panel tax-panel">
             <summary class="panel-toggle"><h2>Estimativa mensal de IR</h2></summary>
             <p>Operações comuns à vista de ações, FIIs e ETFs de ações. Não apura day trade, opções, BDRs ou ETFs de renda fixa; selecione “Outro / não abrangido” para esses ativos. Valores são apenas uma estimativa, não uma DARF oficial.</p>
-            <p>Os custos são estimados pela liquidação de cada nota. O IRRF retido nas vendas é separado dos custos e compensado automaticamente no mês da venda; históricos importados antes dessa separação precisam ser reimportados. Confira o PM e inclua operações de todas as corretoras, eventos societários e saldos anteriores.</p>
+            <p>Os custos são estimados pela liquidação de cada nota. O IRRF retido nas vendas é separado dos custos e compensado automaticamente no mês da venda; históricos importados antes dessa separação precisam ser reimportados. Prejuízos, IRRF não utilizado no ano e imposto inferior a R$ 10 são calculados automaticamente desde a primeira nota importada, por isso o histórico precisa estar completo. Eventos societários e operações de outras corretoras não são considerados.</p>
             <form id="form-apuracao">
                 <div class="tax-fields">
                     <div><label for="mes-apuracao">Mês de apuração</label><input id="mes-apuracao" type="month" required></div>
                 </div>
                 <p id="status-classificacao" role="status" aria-live="polite"></p>
                 <div id="tipos-fiscais" class="tax-types"></div>
-                <h3>Ajustes manuais do mês</h3>
-                <p>Informe resultados líquidos externos e correções aos resultados das notas como valores positivos ou negativos. Inclua também o valor bruto de vendas de ações externas no mês, sem repetir operações importadas.</p>
-                <div class="tax-fields">
-                    <div><label for="vendas-externas">Vendas externas de ações (R$)</label><input id="vendas-externas" type="number" step="0.01" min="0" value="0" required></div>
-                    <div><label for="ajuste-acoes">Resultado externo / correção de ações (R$)</label><input id="ajuste-acoes" type="number" step="0.01" value="0" required></div>
-                    <div><label for="ajuste-etf">Resultado externo / correção de ETF de ações (R$)</label><input id="ajuste-etf" type="number" step="0.01" value="0" required></div>
-                    <div><label for="ajuste-fii">Resultado externo / correção de FII (R$)</label><input id="ajuste-fii" type="number" step="0.01" value="0" required></div>
-                    <div><label for="perdas-comuns">Prejuízo anterior de operações comuns (R$)</label><input id="perdas-comuns" type="number" min="0" step="0.01" value="0" required></div>
-                    <div><label for="perdas-fii">Prejuízo anterior de FII (R$)</label><input id="perdas-fii" type="number" min="0" step="0.01" value="0" required></div>
-                    <div><label for="irrf">IRRF adicional: meses anteriores ou outras corretoras (R$)</label><input id="irrf" type="number" min="0" step="0.01" value="0" required></div>
-                    <div><label for="imposto-pendente">Imposto anterior acumulado inferior a R$ 10 (R$)</label><input id="imposto-pendente" type="number" min="0" max="9.99" step="0.01" value="0" required></div>
-                </div>
-                <label class="tax-confirm"><input id="confirmacao-fiscal" type="checkbox" required> Conferi as classificações, os custos, o histórico e os ajustes; sei que operações não abrangidas exigem apuração separada.</label>
+                <label class="tax-confirm"><input id="confirmacao-fiscal" type="checkbox" required> Conferi as classificações, os custos e que o histórico de notas está completo; sei que operações não abrangidas exigem apuração separada.</label>
                 <button type="submit">Calcular estimativa</button>
             </form>
             <p id="erro-apuracao" class="simulation-error" role="alert" hidden></p>
             <div id="resultado-apuracao" class="simulation-result" aria-live="polite" hidden>
                 <h3>Resultado estimado</h3>
                 <dl id="resumo-apuracao"></dl>
-                <p>Não gera DARF nem calcula juros, multa, vencimento ou imposto de operações não abrangidas. Confirme com a <a href="https://www.gov.br/receitafederal/pt-br/assuntos/meu-imposto-de-renda/pagamento/renda-variavel" target="_blank" rel="noopener noreferrer">Receita Federal</a> ou profissional habilitado antes de pagar.</p>
+                <div id="darf-apuracao" hidden>
+                    <h3>Dados para o Sicalc</h3>
+                    <dl id="dados-darf"></dl>
+                </div>
+                <p>O vencimento considera apenas fins de semana: confira feriados. Supõe que as DARFs de meses anteriores foram pagas no prazo; não calcula multa, juros nem imposto de operações não abrangidas. Emita a guia no <a href="https://sicalc.receita.economia.gov.br/sicalc/principal" target="_blank" rel="noopener noreferrer">Sicalc</a>. Confirme com a <a href="https://www.gov.br/receitafederal/pt-br/assuntos/meu-imposto-de-renda/pagamento/renda-variavel" target="_blank" rel="noopener noreferrer">Receita Federal</a> ou profissional habilitado antes de pagar.</p>
             </div>
         </details>
         <section class="holdings-panel history-panel" aria-labelledby="history-title">

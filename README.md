@@ -65,12 +65,15 @@ Os custos de cada nota são a diferença entre o valor líquido e o valor negoci
 
 ## Estimativa mensal de IR
 
-Na tela de histórico há uma estimativa mensal de IR para operações comuns à vista e no mercado fracionário de ações, FIIs e ETFs de ações. Confira os tipos dos ativos e informe saldos e ajustes externos do mês.
+Na tela de histórico há uma estimativa mensal de IR para operações comuns à vista e no mercado fracionário de ações, FIIs e ETFs de ações. Confira os tipos dos ativos e escolha o mês.
 
-- O IRRF retido nas vendas do mês é compensado automaticamente. Informe no campo de IRRF adicional apenas valores de meses anteriores ou de outras corretoras. Históricos importados antes da separação do IRRF devem ser reimportados.
-- Os prejuízos anteriores devem ser informados manualmente a cada apuração; não são transportados automaticamente.
+- A apuração percorre todas as notas importadas desde a primeira venda. Por isso o histórico de notas precisa estar completo: não há campos de ajuste manual nem operações de outras corretoras.
+- Prejuízos são transportados automaticamente, separados entre operações comuns (ações e ETFs) e FIIs. Prejuízo de ações em mês isento é compensável; lucro isento não consome prejuízo.
+- O IRRF retido nas vendas é compensado no mês e, se sobrar, nos meses seguintes do mesmo ano. O saldo de dezembro não passa para janeiro: ele vai para a declaração anual. Históricos importados antes da separação do IRRF devem ser reimportados.
+- Imposto inferior a R$ 10 é somado aos meses seguintes até atingir o mínimo.
+- Quando há valor a recolher, a tela mostra os dados para o Sicalc: código 6015, período de apuração (último dia do mês), vencimento (último dia útil do mês seguinte, considerando só fins de semana) e valor do principal. Não calcula multa nem juros e supõe que as DARFs anteriores foram pagas.
 - Compra e venda do mesmo ativo no mesmo dia ou operações em outros mercados bloqueiam a estimativa.
-- Day trade, opções, BDRs, ETFs de renda fixa, eventos societários, juros, multa e vencimento não são calculados.
+- Day trade, opções, BDRs, ETFs de renda fixa e eventos societários não são calculados.
 
 O resultado não é uma DARF oficial e exige conferência, inclusive quanto a operações em outras corretoras e histórico completo; consulte a Receita Federal ou profissional habilitado.
 

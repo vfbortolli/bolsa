@@ -277,13 +277,8 @@
         resultadoApuracao.hidden = true;
         try {
             const tipos = Object.fromEntries([...tiposFiscais.querySelectorAll("select")].map((select) => [select.name, select.value]));
-            const numero = (id) => document.getElementById(id).valueAsNumber;
             const resultado = Apuracao.calcular({
-                trades: historico, tipos, mes: document.getElementById("mes-apuracao").value,
-                vendasExternas: numero("vendas-externas"),
-                ajusteAcoes: numero("ajuste-acoes"), ajusteEtf: numero("ajuste-etf"), ajusteFii: numero("ajuste-fii"),
-                perdasComuns: numero("perdas-comuns"), perdasFii: numero("perdas-fii"),
-                irrf: numero("irrf"), impostoPendente: numero("imposto-pendente")
+                trades: historico, tipos, mes: document.getElementById("mes-apuracao").value
             });
             const itens = [
                 ["Vendas de ações", resultado.vendasAcoes],
@@ -291,35 +286,54 @@
                 ["Resultado de ETFs de ações", resultado.resultados.etf],
                 ["Resultado de FIIs", resultado.resultados.fii],
                 ["Ganho isento em ações", resultado.ganhoIsento],
+                ["Prejuízo comum de meses anteriores", resultado.perdasComunsAnteriores],
+                ["Prejuízo de FII de meses anteriores", resultado.perdasFiiAnteriores],
                 ["Base tributável de operações comuns", resultado.baseComum],
                 ["Base tributável de FIIs", resultado.baseFii],
                 ["Imposto antes do IRRF", resultado.impostoBruto],
                 ["IRRF retido nas notas do mês", resultado.irrfNotas],
+                ["IRRF não utilizado de meses anteriores do ano", resultado.irrfAnterior],
                 ["IRRF utilizado", resultado.irrfUsado],
                 ["Imposto estimado do mês", resultado.impostoMes],
-                ["Total com imposto anterior", resultado.total],
-                ["Prejuízo comum restante", resultado.perdasComunsRestantes],
-                ["Prejuízo de FII restante", resultado.perdasFiiRestantes]
+                ["Imposto inferior a R$ 10 de meses anteriores", resultado.impostoAnterior],
+                ["Total", resultado.total],
+                ["Prejuízo comum a compensar", resultado.perdasComunsRestantes],
+                ["Prejuízo de FII a compensar", resultado.perdasFiiRestantes],
+                ["IRRF a compensar no ano", resultado.irrfRestante]
             ];
+            const preencher = (lista, pares) => {
+                lista.replaceChildren();
+                pares.forEach(([nome, valor]) => {
+                    const grupo = document.createElement("div");
+                    const termo = document.createElement("dt");
+                    const detalhe = document.createElement("dd");
+                    termo.textContent = nome;
+                    detalhe.textContent = valor;
+                    grupo.append(termo, detalhe);
+                    lista.appendChild(grupo);
+                });
+            };
             const resumo = document.getElementById("resumo-apuracao");
-            resumo.replaceChildren();
-            itens.forEach(([nome, valor]) => {
-                const grupo = document.createElement("div");
-                const termo = document.createElement("dt");
-                const detalhe = document.createElement("dd");
-                termo.textContent = nome;
-                detalhe.textContent = formatarMoeda(valor);
-                grupo.append(termo, detalhe);
-                resumo.appendChild(grupo);
-            });
+            preencher(resumo, itens.map(([nome, valor]) => [nome, formatarMoeda(valor)]));
             const situacao = document.createElement("p");
             situacao.className = "tax-situation";
-            situacao.textContent = resultado.total >= 10
+            situacao.textContent = resultado.darf
                 ? "Estimativa: há valor para recolher (DARF 6015)."
                 : resultado.total > 0
-                    ? "Estimativa inferior a R$ 10: acumule para o próximo período."
+                    ? `Estimativa inferior a R$ 10: ${formatarMoeda(resultado.impostoAcumulado)} será somado ao próximo mês com imposto.`
                     : "Estimativa: sem imposto a recolher nas operações abrangidas.";
             resumo.appendChild(situacao);
+            const blocoDarf = document.getElementById("darf-apuracao");
+            const dataBr = (data) => data.split("-").reverse().join("/");
+            if (resultado.darf) {
+                preencher(document.getElementById("dados-darf"), [
+                    ["Código da receita", resultado.darf.codigo],
+                    ["Período de apuração", dataBr(resultado.darf.periodoApuracao)],
+                    ["Vencimento", dataBr(resultado.darf.vencimento)],
+                    ["Valor do principal", formatarMoeda(resultado.darf.valor)]
+                ]);
+            }
+            blocoDarf.hidden = !resultado.darf;
             resultadoApuracao.hidden = false;
         } catch (falha) {
             erroApuracao.textContent = falha.message;
