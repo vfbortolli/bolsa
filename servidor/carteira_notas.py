@@ -16,7 +16,7 @@ TRADE_PATTERN = re.compile(
 DATE_PATTERN = re.compile(r"^\d{2}/\d{2}/\d{4}$")
 SETTLEMENT_PATTERN = re.compile(rf"({AMOUNT_PATTERN})\s*L\S*quido\s+para\b.*\s([DC])$", re.IGNORECASE)
 IRRF_PATTERN = re.compile(rf"^({AMOUNT_PATTERN})\s*I\.R\.R\.F\.", re.IGNORECASE)
-SYMBOL_PATTERN = re.compile(r"\b[A-Z]{4}\d{2}\b")
+SYMBOL_PATTERN = re.compile(r"\b[A-Z]{4}\d{1,2}\b")
 # Classes que aparecem na especificação das notas logo após o nome do pregão.
 CLASSES = {"ON", "PN", "PNA", "PNB", "UNT", "CI"}
 # Nome de pregão exato + classe -> ticker. Ativos sem ticker explícito na nota

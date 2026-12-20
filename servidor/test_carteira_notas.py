@@ -105,6 +105,9 @@ class CarteiraNotasTest(unittest.TestCase):
         }
         for especificacao, ticker in casos.items():
             self.assertEqual(processar_textos_notas(nota(especificacao))["trades"][0]["ticker"], ticker)
+        # Ticker explícito na especificação dispensa o mapeamento, inclusive com um dígito.
+        self.assertEqual(processar_textos_notas(nota("WEG WEGE3 ON NM"))["trades"][0]["ticker"], "WEGE3")
+        self.assertEqual(processar_textos_notas(nota("FII HGCR HGCR11 CI"))["trades"][0]["ticker"], "HGCR11")
         for desconhecido in ("BRASILAGRO          ON NM", "VALE          PN", "PETROBRAS"):
             with self.assertRaisesRegex(ErroNota, "Não reconheci o ticker"):
                 processar_textos_notas(nota(desconhecido))
