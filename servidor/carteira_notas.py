@@ -173,46 +173,14 @@ def processar_textos_notas(textos):
     # Na mesma data, compras antes de vendas: a ordem entre notas diferentes do
     # mesmo dia não é conhecida, e vender antes de comprar acusaria falta de posição.
     operacoes.sort(key=lambda operacao: (operacao["data"], operacao["lado"] != "C"))
-    posicoes = {}
-    custos_compra = Decimal("0")
-    for operacao in operacoes:
-        ticker = operacao["ticker"]
-        atual = posicoes.get(ticker, {"quantidade": Decimal("0"), "custo": Decimal("0")})
-        quantidade = operacao["quantidade"]
-        if operacao["lado"] == "C":
-            atual["quantidade"] += quantidade
-            atual["custo"] += operacao["valor"] + operacao["custos"]
-            custos_compra += operacao["custos"]
-        else:
-            if quantidade > atual["quantidade"]:
-                raise ErroNota(
-                    f"A venda de {ticker} em {operacao['data'].strftime('%d/%m/%Y')} "
-                    "é maior que a quantidade comprada nas notas fornecidas."
-                )
-            if quantidade == atual["quantidade"]:
-                atual["quantidade"] = Decimal("0")
-                atual["custo"] = Decimal("0")
-            else:
-                custo_medio = atual["custo"] / atual["quantidade"]
-                atual["quantidade"] -= quantidade
-                atual["custo"] -= custo_medio * quantidade
-        posicoes[ticker] = atual
-
-    carteira = []
-    for ticker, posicao in sorted(posicoes.items()):
-        quantidade = posicao["quantidade"]
-        if quantidade <= 0:
-            continue
-        carteira.append({
-            "ativo": ticker,
-            "precoMedio": float(posicao["custo"] / quantidade),
-            "quantidade": int(quantidade) if quantidade == quantidade.to_integral_value() else float(quantidade),
-            "origemPm": "notas XP",
-        })
+    # A carteira e o preço médio são calculados no navegador (web/eventos.js), a
+    # partir destas operações; aqui só extraímos e rateamos os custos das notas.
+    custos_compra = sum(
+        (operacao["custos"] for operacao in operacoes if operacao["lado"] == "C"), Decimal("0")
+    )
 
     datas = [operacao["data"] for operacao in operacoes]
     return {
-        "positions": carteira,
         "trades": [{
             "date": operacao["data"].isoformat(),
             "ticker": operacao["ticker"],

@@ -111,3 +111,23 @@ test("valida o formato dos eventos", () => {
     assert.throws(() => validarEventos([{ ...liquidacaoRbrr, leilao: { data: "2026-12-01", valor: 10 } }]), /leilão/);
     assert.throws(() => validarEventos([{ ...liquidacaoRbrr, leilao: { data: "2026-12-20", valor: 0 } }]), /leilão/);
 });
+
+test("carteira sem eventos usa custo médio ponderado com taxas e acusa venda sem histórico", () => {
+    const trades = [
+        trade("2025-01-01", "BBAS3", "C", 100, 10, 2.36 * 1000 / 1200),
+        trade("2025-01-01", "XPLG11", "C", 10, 20, 2.36 * 200 / 1200),
+        trade("2025-01-02", "BBAS3", "V", 40, 12, 1.12),
+        trade("2025-01-03", "BBAS3", "C", 40, 13, 1.26)
+    ];
+    const posicoes = Object.fromEntries(carteira(trades, []).map((item) => [item.ativo, item]));
+    assert.equal(posicoes.BBAS3.quantidade, 100);
+    assert.ok(Math.abs(posicoes.BBAS3.precoMedio - 11.2244) < 1e-9);
+    assert.ok(Math.abs(posicoes.XPLG11.precoMedio - 20.039333333333334) < 1e-9);
+    assert.equal(posicoes.BBAS3.origemPm, "notas XP");
+
+    assert.deepEqual(carteira([...trades, trade("2025-01-04", "XPLG11", "V", 10, 21)], []).map((item) => item.ativo), ["BBAS3"]);
+    assert.throws(
+        () => carteira([trade("2025-01-01", "BBAS3", "V", 1, 10)], []),
+        /Falta histórico de compras para BBAS3: a venda de 01\/01\/2025/
+    );
+});

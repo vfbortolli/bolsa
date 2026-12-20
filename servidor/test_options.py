@@ -127,9 +127,9 @@ class OptionsTest(unittest.TestCase):
         self.assertTrue(self.client.get("/calculadora/").headers["Location"].endswith("/bolsa/calculadora.html"))
 
     @patch("app.processar_notas_pdf")
-    def test_note_import_route_returns_calculated_positions(self, processar):
+    def test_note_import_route_returns_extracted_trades(self, processar):
         processar.return_value = {
-            "positions": [{"ativo": "BBAS3", "precoMedio": 17.2, "quantidade": 100}],
+            "trades": [{"date": "2025-01-01", "ticker": "BBAS3"}],
             "notesCount": 1,
             "tradesCount": 1,
             "purchaseFees": 2.0,
@@ -142,7 +142,7 @@ class OptionsTest(unittest.TestCase):
             content_type="multipart/form-data",
         )
         self.assertEqual(response.status_code, 200)
-        self.assertEqual(response.json["positions"][0]["ativo"], "BBAS3")
+        self.assertEqual(response.json["trades"][0]["ticker"], "BBAS3")
 
     @patch("app.processar_notas_pdf")
     def test_note_import_route_surfaces_parser_errors(self, processar):

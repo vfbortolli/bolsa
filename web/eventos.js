@@ -85,7 +85,7 @@
                     posicao.custo += operacao.value + operacao.fees;
                 } else {
                     if (operacao.quantity > posicao.quantidade) {
-                        throw new Error(`Falta histórico de compras para ${operacao.ticker}.`);
+                        throw new Error(`Falta histórico de compras para ${operacao.ticker}: a venda de ${dataBr(operacao.date)} é maior que a posição nas notas fornecidas.`);
                     }
                     const custo = posicao.custo * operacao.quantity / posicao.quantidade;
                     vendas.push({

@@ -569,24 +569,19 @@
             if (!resposta.ok) throw new Error(resultado.error || "Não foi possível processar as notas.");
             const operacoes = validarHistorico(resultado.trades);
             if (
-                !operacoes.length || !Array.isArray(resultado.positions)
-                || !resultado.positions.every((posicao) =>
-                    posicao && typeof posicao.ativo === "string" && /^[A-Z0-9]{4,12}$/.test(posicao.ativo)
-                    && Number.isFinite(posicao.precoMedio) && posicao.precoMedio > 0
-                    && Number.isFinite(posicao.quantidade) && posicao.quantidade > 0
-                )
+                !operacoes.length
                 || !Number.isInteger(resultado.notesCount) || resultado.notesCount <= 0
                 || !Number.isFinite(resultado.purchaseFees) || resultado.purchaseFees < 0
             ) {
                 throw new Error("A resposta do processamento das notas é inválida.");
             }
-            let posicoes = resultado.positions;
-            if (eventos.length) {
-                try {
-                    posicoes = Eventos.carteira(operacoes, eventos);
-                } catch (falha) {
-                    throw new Error(`Os eventos societários registrados não se aplicam a estas notas: ${falha.message} Exclua ou corrija o evento antes de importar.`);
-                }
+            let posicoes;
+            try {
+                posicoes = Eventos.carteira(operacoes, eventos);
+            } catch (falha) {
+                throw new Error(eventos.length
+                    ? `Os eventos societários registrados não se aplicam a estas notas: ${falha.message} Exclua ou corrija o evento antes de importar.`
+                    : falha.message);
             }
             if (!window.confirm(
                 `Foram calculadas ${posicoes.length} posições e ${operacoes.length} operações em ${resultado.notesCount} nota(s). ` +

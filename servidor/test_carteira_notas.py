@@ -23,10 +23,7 @@ class CarteiraNotasTest(unittest.TestCase):
 
         self.assertEqual(resultado["tradesCount"], 4)
         self.assertAlmostEqual(resultado["purchaseFees"], 3.62)
-        positions = {item["ativo"]: item for item in resultado["positions"]}
-        self.assertEqual(positions["BBAS3"]["quantidade"], 100)
-        self.assertAlmostEqual(positions["BBAS3"]["precoMedio"], 11.2244)
-        self.assertAlmostEqual(positions["XPLG11"]["precoMedio"], 20.039333333333334)
+        self.assertNotIn("positions", resultado)
         self.assertEqual(resultado["trades"], [
             {"date": "2025-01-01", "ticker": "BBAS3", "market": "VISTA", "side": "C", "quantity": 100,
              "price": 10.0, "value": 1000.0, "fees": 2.36 * 1000 / 1200, "irrf": 0.0},
@@ -47,9 +44,9 @@ class CarteiraNotasTest(unittest.TestCase):
             ])
         })
 
-        self.assertAlmostEqual(resultado["positions"][0]["precoMedio"], 27.9386)
+        self.assertAlmostEqual(resultado["trades"][0]["fees"], 22.43)
 
-    def test_history_is_chronological_and_keeps_closed_positions(self):
+    def test_history_is_chronological(self):
         resultado = processar_textos_notas({
             "venda.txt": "\n".join([
                 "1-BOVESPA V VISTA BRASIL ON NM @ 10 12,00 120,00 C",
@@ -62,13 +59,12 @@ class CarteiraNotasTest(unittest.TestCase):
                 "100,00Líquido para 02/01/2025 D",
             ]),
         })
-        self.assertEqual(resultado["positions"], [])
         self.assertEqual(
             [(item["date"], item["side"], item["price"]) for item in resultado["trades"]],
             [("2025-01-01", "C", 10.0), ("2025-01-02", "V", 12.0)],
         )
 
-    def test_rejects_unmapped_symbols_and_sales_without_complete_history(self):
+    def test_rejects_unmapped_symbols(self):
         unknown = "\n".join([
             "1-BOVESPA C VISTA NOME DESCONHECIDO ON @ 1 10,00 10,00 D",
             "01/01/2025",
@@ -76,14 +72,6 @@ class CarteiraNotasTest(unittest.TestCase):
         ])
         with self.assertRaisesRegex(ErroNota, "Não reconheci o ticker"):
             processar_textos_notas({"unknown.txt": unknown})
-
-        sale = "\n".join([
-            "1-BOVESPA V VISTA BRASIL ON NM @ 1 10,00 10,00 C",
-            "01/01/2025",
-            "9,99Líquido para 02/01/2025 C",
-        ])
-        with self.assertRaisesRegex(ErroNota, "maior que a quantidade comprada"):
-            processar_textos_notas({"sale.txt": sale})
 
 
     def test_resolves_ticker_by_exact_name_and_share_class(self):
@@ -185,7 +173,7 @@ class CarteiraNotasTest(unittest.TestCase):
         with patch("carteira_notas.PdfReader", LeitorFalso):
             resultado = processar_notas_pdf([("nota.pdf", conteudo) for conteudo in textos])
         self.assertEqual(resultado["notesCount"], 2)
-        self.assertEqual(resultado["positions"][0]["quantidade"], 6)
+        self.assertEqual([item["side"] for item in resultado["trades"]], ["C", "V"])
 
 
 if __name__ == "__main__":
