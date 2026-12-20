@@ -273,6 +273,27 @@ class OptionsTest(unittest.TestCase):
         self.assertEqual(len(response.json["quotes"]), 1)
 
     @patch("app.brapi_get")
+    def test_quote_route_skips_invalid_quote_and_keeps_the_others(self, get):
+        get.return_value = {
+            "results": [
+                {"requestedSymbol": "DEVA11", "symbol": "DEVA11", "data": {"regularMarketPrice": None}},
+                {
+                    "requestedSymbol": "BBAS3",
+                    "symbol": "BBAS3",
+                    "data": {
+                        "regularMarketPrice": 28.45,
+                        "regularMarketTime": "2026-12-07T20:00:00.000Z",
+                    },
+                },
+            ],
+        }
+
+        response = self.client.post("/api/carteira/cotacoes", json={"symbols": ["DEVA11", "BBAS3"]})
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual([item["requestedSymbol"] for item in response.json["quotes"]], ["BBAS3"])
+
+    @patch("app.brapi_get")
     def test_quote_route_rejects_invalid_symbols_and_malformed_quotes(self, get):
         for body in (
             {"symbols": []},
