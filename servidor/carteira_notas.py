@@ -250,7 +250,13 @@ def processar_notas_pdf(arquivos):
             raise ErroNota(f"Não foi possível ler o PDF {nome_arquivo}.") from error
         if not texto.strip():
             raise ErroNota(f"Não foi possível extrair texto da nota {nome_arquivo}.")
-        textos[nome_arquivo] = texto
+        # Arquivos distintos com o mesmo nome não podem sobrescrever um ao outro.
+        chave = nome_arquivo
+        repeticao = 1
+        while chave in textos:
+            repeticao += 1
+            chave = f"{nome_arquivo} ({repeticao})"
+        textos[chave] = texto
 
     if not textos:
         raise ErroNota("Selecione ao menos uma nota PDF.")

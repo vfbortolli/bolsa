@@ -1,6 +1,7 @@
 import unittest
+from unittest.mock import patch
 
-from carteira_notas import ErroNota, processar_textos_notas
+from carteira_notas import ErroNota, processar_notas_pdf, processar_textos_notas
 
 
 class CarteiraNotasTest(unittest.TestCase):
@@ -159,6 +160,32 @@ class CarteiraNotasTest(unittest.TestCase):
             ]),
         })
         self.assertEqual([item["side"] for item in resultado["trades"]], ["C", "V"])
+
+    def test_distinct_files_with_same_name_are_all_processed(self):
+        textos = {
+            b"%PDF-compra": "\n".join([
+                "1-BOVESPA C VISTA BRASIL ON NM @ 10 10,00 100,00 D",
+                "01/01/2025",
+                "100,00Líquido para 02/01/2025 D",
+            ]),
+            b"%PDF-venda": "\n".join([
+                "1-BOVESPA V VISTA BRASIL ON NM @ 4 12,00 48,00 C",
+                "02/01/2025",
+                "48,00Líquido para 03/01/2025 C",
+            ]),
+        }
+
+        class LeitorFalso:
+            is_encrypted = False
+
+            def __init__(self, fluxo):
+                texto = textos[fluxo.getvalue()]
+                self.pages = [type("Pagina", (), {"extract_text": lambda _self: texto})()]
+
+        with patch("carteira_notas.PdfReader", LeitorFalso):
+            resultado = processar_notas_pdf([("nota.pdf", conteudo) for conteudo in textos])
+        self.assertEqual(resultado["notesCount"], 2)
+        self.assertEqual(resultado["positions"][0]["quantidade"], 6)
 
 
 if __name__ == "__main__":
