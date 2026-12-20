@@ -81,12 +81,19 @@ Na tela de histórico há uma estimativa mensal de IR para operações comuns à
 - O IRRF retido nas vendas é compensado no mês e, se sobrar, nos meses seguintes do mesmo ano. O saldo de dezembro não passa para janeiro: ele vai para a declaração anual. Históricos importados antes da separação do IRRF devem ser reimportados.
 - Imposto inferior a R$ 10 é somado aos meses seguintes até atingir o mínimo.
 - Quando há valor a recolher, a tela mostra os dados para o Sicalc: código 6015, período de apuração (último dia do mês), vencimento (último dia útil do mês seguinte, considerando fins de semana, feriados bancários nacionais, Carnaval, Sexta-feira Santa, Corpus Christi e 31/12) e valor do principal. Não calcula multa nem juros e supõe que as DARFs anteriores foram pagas.
-- Compra e venda do mesmo ativo no mesmo dia ou operações em outros mercados bloqueiam a estimativa.
-- Eventos societários entram somente quando registrados. Day trade, opções, BDRs e ETFs de renda fixa não são calculados.
+- Compra e venda do mesmo ativo no mesmo dia (day trade de ações) ou operações em outros mercados bloqueiam a estimativa.
+- O day trade de futuros (veja abaixo) entra no mesmo DARF 6015: o imposto de 20% sobre o ganho líquido de day trade é somado ao das operações comuns, o IRRF de 1% do day trade compensa o imposto total do mês, e a regra do mínimo de R$ 10 vale para a soma. Prejuízo de day trade só compensa ganho de day trade, e prejuízo comum só compensa ganho comum.
+- Eventos societários entram somente quando registrados. Day trade de ações, opções, BDRs e ETFs de renda fixa não são calculados.
 
 O resultado não é uma DARF oficial e exige conferência, inclusive quanto a operações em outras corretoras e histórico completo; consulte a Receita Federal ou profissional habilitado.
 
 A classificação sugere automaticamente ações, units e FIIs pelo catálogo público atual da brapi, sem enviar os ativos da carteira ao serviço. ETFs exigem confirmação manual, pois o catálogo não distingue seu regime tributário; ativos não encontrados também precisam ser classificados. As escolhas manuais ficam salvas no navegador e prevalecem sobre as sugestões.
+
+## Day trade
+
+A importação das notas em “Histórico e notas” também lê a parte BM&F (futuros) das notas da XP. Os day trades aparecem na aba **Day trade**, com o resultado por pregão (ajustes, taxas da B3 e corretagem, ISS, IRRF de 1% e resultado líquido) e por mês (prejuízo de day trade transportado, base tributável e IR de 20%). O valor do DARF, que soma o day trade às operações comuns, fica na estimativa mensal de IR.
+
+Cada nota BM&F é conferida antes de ser aceita: a soma dos ajustes das operações deve bater com o ajuste de day trade, as taxas com o total de custos operacionais, e ajustes menos custos, impostos e IRRF com o líquido da nota. Só day trade em futuros é suportado: notas com operação de posição (tipo diferente de DAY TRADE ou ajuste de posição) são rejeitadas. Notas importadas antes desta aba precisam ser importadas de novo.
 
 ## Carteira
 
