@@ -147,7 +147,16 @@ test("IRRF não utilizado é compensado nos meses seguintes do mesmo ano, mas n�
     assert.equal(janeiro.darf.valor, 15);
 });
 
-test("vencimento é o último dia útil do mês seguinte, desconsiderando feriados", () => {
+test("vencimento pula feriados bancários nacionais e o 31/12", () => {
+    assert.equal(vencimento("2026-11"), "2026-12-30"); // 31/12 sem expediente bancário
+    assert.equal(vencimento("2027-11"), "2027-12-30");
+    assert.equal(vencimento("2028-01"), "2028-02-25"); // Carnaval em 28 e 29/02/2028
+    assert.equal(vencimento("2029-02"), "2029-03-29"); // Sexta-feira Santa em 30/03/2029
+    assert.equal(vencimento("2029-04"), "2029-05-30"); // Corpus Christi em 31/05/2029
+    assert.equal(vencimento("2025-10"), "2025-11-28"); // 30/11/2025 é domingo
+});
+
+test("vencimento é o último dia útil do mês seguinte", () => {
     assert.equal(vencimento("2025-04"), "2025-05-30"); // 31/05/2025 é sábado
     assert.equal(vencimento("2025-07"), "2025-08-29"); // 31/08/2025 é domingo
     assert.equal(vencimento("2025-12"), "2026-01-30"); // 31/01/2026 é sábado

@@ -80,7 +80,7 @@ Na tela de histórico há uma estimativa mensal de IR para operações comuns à
 - Prejuízos são transportados automaticamente, separados entre operações comuns (ações e ETFs) e FIIs. Prejuízo de ações em mês isento é compensável; lucro isento não consome prejuízo.
 - O IRRF retido nas vendas é compensado no mês e, se sobrar, nos meses seguintes do mesmo ano. O saldo de dezembro não passa para janeiro: ele vai para a declaração anual. Históricos importados antes da separação do IRRF devem ser reimportados.
 - Imposto inferior a R$ 10 é somado aos meses seguintes até atingir o mínimo.
-- Quando há valor a recolher, a tela mostra os dados para o Sicalc: código 6015, período de apuração (último dia do mês), vencimento (último dia útil do mês seguinte, considerando só fins de semana) e valor do principal. Não calcula multa nem juros e supõe que as DARFs anteriores foram pagas.
+- Quando há valor a recolher, a tela mostra os dados para o Sicalc: código 6015, período de apuração (último dia do mês), vencimento (último dia útil do mês seguinte, considerando fins de semana, feriados bancários nacionais, Carnaval, Sexta-feira Santa, Corpus Christi e 31/12) e valor do principal. Não calcula multa nem juros e supõe que as DARFs anteriores foram pagas.
 - Compra e venda do mesmo ativo no mesmo dia ou operações em outros mercados bloqueiam a estimativa.
 - Eventos societários entram somente quando registrados. Day trade, opções, BDRs e ETFs de renda fixa não são calculados.
 
