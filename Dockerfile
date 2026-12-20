@@ -15,5 +15,6 @@ USER appuser
 
 EXPOSE 5000
 
-# O Render define PORT; localmente usa 5000.
-CMD ["sh", "-c", "exec gunicorn -b 0.0.0.0:${PORT:-5000} -w 2 --timeout 120 app:app"]
+# O Render define PORT; localmente usa 5000. As threads evitam que o download
+# do catálogo (que pode levar minutos) bloqueie o worker inteiro.
+CMD ["sh", "-c", "exec gunicorn -b 0.0.0.0:${PORT:-5000} -w 2 --threads 4 --timeout 120 app:app"]
