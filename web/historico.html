@@ -9,6 +9,7 @@
     <link rel="stylesheet" href="carteira-dashboard.css">
     <script defer src="eventos.js"></script>
     <script defer src="apuracao.js"></script>
+    <script defer src="daytrade.js"></script>
     <script defer src="historico.js"></script>
 </head>
 <body>
@@ -17,6 +18,7 @@
             <a href="index.html">Início</a>
             <a href="carteira.html">Carteira</a>
             <a href="historico.html" aria-current="page">Histórico e notas</a>
+            <a href="daytrade.html">Day trade</a>
             <a href="calculadora.html">Calculadora</a>
         </nav>
         <header class="portfolio-header">
@@ -28,7 +30,7 @@
         </header>
         <section class="notes-panel" aria-labelledby="notes-title">
             <h2 id="notes-title">Cálculo pelas notas da XP</h2>
-            <p>Selecione a pasta com as notas em PDF. Compras, vendas e custos são considerados no cálculo do preço médio. Os arquivos são processados pelo servidor e não são armazenados.</p>
+            <p>Selecione a pasta com as notas em PDF. Compras, vendas e custos são considerados no cálculo do preço médio, e os day trades de futuros (parte BM&amp;F) vão para a aba Day trade. Os arquivos são processados pelo servidor e não são armazenados.</p>
             <form id="form-notas" class="notas-upload">
                 <label for="arquivos-notas">Pasta com notas de corretagem</label>
                 <input id="arquivos-notas" name="notas" type="file" accept=".pdf,application/pdf" webkitdirectory directory multiple required>
@@ -80,7 +82,7 @@
         </details>
         <details class="notes-panel tax-panel">
             <summary class="panel-toggle"><h2>Estimativa mensal de IR</h2></summary>
-            <p>Operações comuns à vista de ações, FIIs e ETFs de ações. Não apura day trade, opções, BDRs ou ETFs de renda fixa; selecione “Outro / não abrangido” para esses ativos. Valores são apenas uma estimativa, não uma DARF oficial.</p>
+            <p>Operações comuns à vista de ações, FIIs e ETFs de ações, somadas ao day trade de futuros da parte BM&amp;F das notas (detalhado na aba <a href="daytrade.html">Day trade</a>). Não apura day trade de ações, opções, BDRs ou ETFs de renda fixa; selecione “Outro / não abrangido” para esses ativos. Valores são apenas uma estimativa, não uma DARF oficial.</p>
             <p>Os custos são estimados pela liquidação de cada nota. O IRRF retido nas vendas é separado dos custos e compensado automaticamente no mês da venda; históricos importados antes dessa separação precisam ser reimportados. Prejuízos, IRRF não utilizado no ano e imposto inferior a R$ 10 são calculados automaticamente desde a primeira nota importada, por isso o histórico precisa estar completo. Eventos societários entram somente quando registrados no painel acima; operações de outras corretoras não são consideradas.</p>
             <form id="form-apuracao">
                 <div class="tax-fields">
@@ -99,7 +101,7 @@
                     <h3>Dados para o Sicalc</h3>
                     <dl id="dados-darf"></dl>
                 </div>
-                <p>O vencimento considera apenas fins de semana: confira feriados. Supõe que as DARFs de meses anteriores foram pagas no prazo; não calcula multa, juros nem imposto de operações não abrangidas. Emita a guia no <a href="https://sicalc.receita.economia.gov.br/sicalc/principal" target="_blank" rel="noopener noreferrer">Sicalc</a>. Confirme com a <a href="https://www.gov.br/receitafederal/pt-br/assuntos/meu-imposto-de-renda/pagamento/renda-variavel" target="_blank" rel="noopener noreferrer">Receita Federal</a> ou profissional habilitado antes de pagar.</p>
+                <p>O vencimento considera fins de semana e feriados bancários nacionais, mas não feriados locais. Supõe que as DARFs de meses anteriores foram pagas no prazo; não calcula multa, juros nem imposto de operações não abrangidas. Emita a guia no <a href="https://sicalc.receita.economia.gov.br/sicalc/principal" target="_blank" rel="noopener noreferrer">Sicalc</a>. Confirme com a <a href="https://www.gov.br/receitafederal/pt-br/assuntos/meu-imposto-de-renda/pagamento/renda-variavel" target="_blank" rel="noopener noreferrer">Receita Federal</a> ou profissional habilitado antes de pagar.</p>
             </div>
         </details>
         <section class="holdings-panel history-panel" aria-labelledby="history-title">

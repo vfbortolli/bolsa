@@ -5,6 +5,7 @@
     const HISTORY_KEY = "calculadora-covered-call-historico-v1";
     const TYPES_KEY = "calculadora-covered-call-tipos-fiscais-v1";
     const EVENTS_KEY = "calculadora-covered-call-eventos-v1";
+    const DAYTRADE_KEY = DayTrade.CHAVE;
     const form = document.getElementById("form-notas");
     const arquivosNotas = document.getElementById("arquivos-notas");
     const botao = document.getElementById("calcular-notas");
@@ -25,6 +26,7 @@
     const erroApuracao = document.getElementById("erro-apuracao");
     const resultadoApuracao = document.getElementById("resultado-apuracao");
     let historico = [];
+    let dayTrades = [];
     let eventos = [];
     let erroEventos = "";
     let tiposManuais = new Map();
@@ -284,7 +286,7 @@
         try {
             const tipos = Object.fromEntries([...tiposFiscais.querySelectorAll("select")].map((select) => [select.name, select.value]));
             const resultado = Apuracao.calcular({
-                trades: historico, eventos, tipos, mes: document.getElementById("mes-apuracao").value
+                trades: historico, eventos, tipos, dayTrades, mes: document.getElementById("mes-apuracao").value
             });
             const itens = [
                 ["Vendas de ações", resultado.vendasAcoes],
@@ -296,8 +298,12 @@
                 ["Prejuízo de FII de meses anteriores", resultado.perdasFiiAnteriores],
                 ["Base tributável de operações comuns", resultado.baseComum],
                 ["Base tributável de FIIs", resultado.baseFii],
+                ["Resultado líquido de day trade (futuros)", resultado.resultadoDayTrade],
+                ["Prejuízo de day trade de meses anteriores", resultado.perdasDayTradeAnteriores],
+                ["Base tributável de day trade", resultado.baseDayTrade],
                 ["Imposto antes do IRRF", resultado.impostoBruto],
                 ["IRRF retido nas notas do mês", resultado.irrfNotas],
+                ["IRRF de day trade do mês", resultado.irrfDayTrade],
                 ["IRRF não utilizado de meses anteriores do ano", resultado.irrfAnterior],
                 ["IRRF utilizado", resultado.irrfUsado],
                 ["Imposto estimado do mês", resultado.impostoMes],
@@ -305,6 +311,7 @@
                 ["Total", resultado.total],
                 ["Prejuízo comum a compensar", resultado.perdasComunsRestantes],
                 ["Prejuízo de FII a compensar", resultado.perdasFiiRestantes],
+                ["Prejuízo de day trade a compensar", resultado.perdasDayTradeRestantes],
                 ["IRRF a compensar no ano", resultado.irrfRestante]
             ];
             const preencher = (lista, pares) => {
@@ -533,6 +540,8 @@
         try {
             const salvo = window.localStorage.getItem(HISTORY_KEY);
             historico = salvo === null ? [] : validarHistorico(JSON.parse(salvo));
+            const salvoDayTrade = window.localStorage.getItem(DAYTRADE_KEY);
+            dayTrades = salvoDayTrade === null ? [] : DayTrade.validar(JSON.parse(salvoDayTrade));
             erro.hidden = true;
             atualizarFiltro();
             atualizarTiposFiscais();
@@ -568,54 +577,56 @@
             const resultado = await resposta.json();
             if (!resposta.ok) throw new Error(resultado.error || "Não foi possível processar as notas.");
             const operacoes = validarHistorico(resultado.trades);
+            const novosDayTrades = DayTrade.validar(resultado.dayTrades || []);
             if (
-                !operacoes.length || !Array.isArray(resultado.positions)
-                || !resultado.positions.every((posicao) =>
-                    posicao && typeof posicao.ativo === "string" && /^[A-Z0-9]{4,12}$/.test(posicao.ativo)
-                    && Number.isFinite(posicao.precoMedio) && posicao.precoMedio > 0
-                    && Number.isFinite(posicao.quantidade) && posicao.quantidade > 0
-                )
+                (!operacoes.length && !novosDayTrades.length)
                 || !Number.isInteger(resultado.notesCount) || resultado.notesCount <= 0
                 || !Number.isFinite(resultado.purchaseFees) || resultado.purchaseFees < 0
             ) {
                 throw new Error("A resposta do processamento das notas é inválida.");
             }
-            let posicoes = resultado.positions;
-            if (eventos.length) {
-                try {
-                    posicoes = Eventos.carteira(operacoes, eventos);
-                } catch (falha) {
-                    throw new Error(`Os eventos societários registrados não se aplicam a estas notas: ${falha.message} Exclua ou corrija o evento antes de importar.`);
-                }
+            let posicoes;
+            try {
+                posicoes = Eventos.carteira(operacoes, eventos);
+            } catch (falha) {
+                throw new Error(eventos.length
+                    ? `Os eventos societários registrados não se aplicam a estas notas: ${falha.message} Exclua ou corrija o evento antes de importar.`
+                    : falha.message);
             }
             if (!window.confirm(
-                `Foram calculadas ${posicoes.length} posições e ${operacoes.length} operações em ${resultado.notesCount} nota(s). ` +
-                "Isso vai substituir a carteira e o histórico salvos neste navegador. Deseja continuar?"
+                `Foram calculadas ${posicoes.length} posições e ${operacoes.length} operações em ${resultado.notesCount} nota(s)` +
+                (novosDayTrades.length ? `, além de ${novosDayTrades.length} pregão(ões) de day trade em futuros` : "") + ". " +
+                "Isso vai substituir a carteira, o histórico e os day trades salvos neste navegador. Deseja continuar?"
             )) {
                 status.textContent = "Importação cancelada; a carteira e o histórico foram mantidos.";
                 return;
             }
-            const historicoAnterior = window.localStorage.getItem(HISTORY_KEY);
-            window.localStorage.setItem(HISTORY_KEY, JSON.stringify(operacoes));
+            const anteriores = [HISTORY_KEY, DAYTRADE_KEY, STORAGE_KEY].map((chave) => [chave, window.localStorage.getItem(chave)]);
             try {
+                window.localStorage.setItem(HISTORY_KEY, JSON.stringify(operacoes));
+                window.localStorage.setItem(DAYTRADE_KEY, JSON.stringify(novosDayTrades));
                 window.localStorage.setItem(STORAGE_KEY, JSON.stringify(posicoes));
             } catch (falha) {
                 try {
-                    if (historicoAnterior === null) window.localStorage.removeItem(HISTORY_KEY);
-                    else window.localStorage.setItem(HISTORY_KEY, historicoAnterior);
+                    anteriores.forEach(([chave, valor]) => {
+                        if (valor === null) window.localStorage.removeItem(chave);
+                        else window.localStorage.setItem(chave, valor);
+                    });
                 } catch (restauracao) {
-                    throw new Error(`Não foi possível salvar a carteira nem restaurar o histórico: ${falha.message}; ${restauracao.message}`);
+                    throw new Error(`Não foi possível salvar as notas nem restaurar os dados anteriores: ${falha.message}; ${restauracao.message}`);
                 }
                 throw falha;
             }
             historico = operacoes;
+            dayTrades = novosDayTrades;
             erro.hidden = true;
             atualizarFiltro();
             atualizarTiposFiscais();
             renderizar();
             renderizarEventos();
             consultarCatalogo();
-            status.textContent = `${resultado.notesCount} nota(s), ${operacoes.length} operação(ões) e ${posicoes.length} posição(ões) importadas. Custos das compras rateados: ${formatarMoeda(resultado.purchaseFees)}.`;
+            status.textContent = `${resultado.notesCount} nota(s), ${operacoes.length} operação(ões) e ${posicoes.length} posição(ões) importadas. Custos das compras rateados: ${formatarMoeda(resultado.purchaseFees)}.`
+                + (dayTrades.length ? ` Day trade: ${dayTrades.length} pregão(ões) em futuros, na aba Day trade.` : "");
         } catch (falha) {
             status.textContent = `Não foi possível importar as notas: ${falha.message}`;
             status.classList.add("error");
@@ -625,7 +636,7 @@
     });
 
     const BACKUP_FORMATO = "bolsa-backup";
-    const BACKUP_CHAVES = { carteira: STORAGE_KEY, historico: HISTORY_KEY, tipos: TYPES_KEY, eventos: EVENTS_KEY };
+    const BACKUP_CHAVES = { carteira: STORAGE_KEY, historico: HISTORY_KEY, tipos: TYPES_KEY, eventos: EVENTS_KEY, daytrade: DAYTRADE_KEY };
     const statusBackup = document.getElementById("status-backup");
     const arquivoBackup = document.getElementById("arquivo-backup");
 
@@ -642,7 +653,7 @@
                 const salvo = window.localStorage.getItem(chave);
                 backup[nome] = salvo === null ? null : JSON.parse(salvo);
             });
-            if (!backup.carteira && !backup.historico && !backup.tipos && !backup.eventos) {
+            if (Object.keys(BACKUP_CHAVES).every((nome) => !backup[nome])) {
                 informarBackup("Não há dados salvos neste navegador para exportar.", true);
                 return;
             }
@@ -672,10 +683,13 @@
             // Backups anteriores aos eventos societários não têm essa chave.
             if (backup.eventos === undefined) backup.eventos = null;
             if (backup.eventos !== null) Eventos.validarEventos(backup.eventos);
+            // Backups anteriores ao day trade também não têm essa chave.
+            if (backup.daytrade === undefined) backup.daytrade = null;
+            if (backup.daytrade !== null) DayTrade.validar(backup.daytrade);
             const data = Number.isFinite(Date.parse(backup.exportadoEm))
                 ? new Date(backup.exportadoEm).toLocaleString("pt-BR") : "data desconhecida";
             if (!window.confirm(
-                `Restaurar o backup de ${data}? Isso substitui a carteira, o histórico, as classificações e os eventos societários salvos neste navegador.`
+                `Restaurar o backup de ${data}? Isso substitui a carteira, o histórico, os day trades, as classificações e os eventos societários salvos neste navegador.`
             )) {
                 informarBackup("Restauração cancelada; os dados atuais foram mantidos.");
                 return;
@@ -709,7 +723,7 @@
     filtroAtivo.addEventListener("change", renderizar);
     filtroOperacao.addEventListener("change", renderizar);
     window.addEventListener("storage", (event) => {
-        if (event.key === HISTORY_KEY) carregarHistorico();
+        if (event.key === HISTORY_KEY || event.key === DAYTRADE_KEY) carregarHistorico();
         if (event.key === EVENTS_KEY) {
             carregarEventos();
             renderizarEventos();

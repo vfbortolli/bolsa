@@ -225,6 +225,7 @@ def consultar_cotacoes():
 
     quotes = []
     seen_symbols = set()
+    invalid_quotes = 0
     for result in results:
         if not isinstance(result, dict):
             return jsonify({"error": "A brapi retornou cotações inválidas."}), 502
@@ -239,10 +240,12 @@ def consultar_cotacoes():
         except (AttributeError, ValueError):
             parsed_timestamp = None
 
+        if requested_symbol not in symbols or requested_symbol in seen_symbols:
+            return jsonify({"error": "A brapi retornou uma cotação inválida."}), 502
+        seen_symbols.add(requested_symbol)
+        # Um ativo sem cotação válida (ex.: deslistado) não deve derrubar os demais.
         if (
-            requested_symbol not in symbols
-            or requested_symbol in seen_symbols
-            or not isinstance(symbol, str)
+            not isinstance(symbol, str)
             or not TICKER_PATTERN.fullmatch(symbol)
             or not isinstance(price, (int, float))
             or isinstance(price, bool)
@@ -251,9 +254,8 @@ def consultar_cotacoes():
             or parsed_timestamp is None
             or parsed_timestamp.tzinfo is None
         ):
-            return jsonify({"error": "A brapi retornou uma cotação inválida."}), 502
-
-        seen_symbols.add(requested_symbol)
+            invalid_quotes += 1
+            continue
         quotes.append({
             "requestedSymbol": requested_symbol,
             "symbol": symbol,
@@ -261,6 +263,8 @@ def consultar_cotacoes():
             "time": timestamp,
         })
 
+    if not quotes and invalid_quotes:
+        return jsonify({"error": "A brapi retornou uma cotação inválida."}), 502
     if not quotes:
         return jsonify({"error": "A brapi não retornou cotações para os ativos informados."}), 404
     return jsonify({"quotes": quotes})

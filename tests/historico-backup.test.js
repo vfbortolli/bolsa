@@ -61,7 +61,8 @@ function iniciar(armazenado, { confirmar = true } = {}) {
         Blob: class { constructor(partes) { this.texto = partes.join(""); blobs.push(this); } },
         URL: { createObjectURL: () => "blob:x", revokeObjectURL() {} },
         setTimeout: (fn) => fn(),
-        Eventos: require("../web/eventos.js")
+        Eventos: require("../web/eventos.js"),
+        DayTrade: require("../web/daytrade.js")
     };
     const codigo = fs.readFileSync(path.join(__dirname, "..", "web", "historico.js"), "utf8");
     vm.runInNewContext(codigo, contexto);
@@ -139,5 +140,28 @@ test("backup inclui e restaura eventos societários e aceita backups antigos sem
     assert.equal(semEventos.dados.has(chaveEventos), false);
 
     const invalido = await restaurar({}, JSON.stringify({ ...comEventos, eventos: [{ tipo: "x" }] }));
+    assert.ok(invalido.el("status-backup").classes.has("error"));
+});
+
+test("backup inclui e restaura day trades e aceita backups antigos sem eles", async () => {
+    const chave = "calculadora-covered-call-daytrade-v1";
+    const dayTrades = [{
+        date: "2026-12-17", market: "BMF",
+        trades: [{ side: "C", contract: "WIN G27", quantity: 1, price: 167565, adjustment: 67 }],
+        gross: 67, fees: 7.5, taxes: 0.6, irrf: 0.59, net: 58.9
+    }];
+    const { el, blobs } = iniciar({ [chave]: JSON.stringify(dayTrades) });
+    el("exportar-backup").listeners.click();
+    assert.deepEqual(JSON.parse(blobs[0].texto).daytrade, dayTrades);
+
+    const comDayTrade = { formato: "bolsa-backup", versao: 1, carteira, historico, tipos: null, daytrade: dayTrades };
+    const restaurado = await restaurar({}, JSON.stringify(comDayTrade));
+    assert.deepEqual(JSON.parse(restaurado.dados.get(chave)), dayTrades);
+
+    const antigo = { formato: "bolsa-backup", versao: 1, carteira, historico, tipos: null };
+    const semDayTrade = await restaurar({ [chave]: JSON.stringify(dayTrades) }, JSON.stringify(antigo));
+    assert.equal(semDayTrade.dados.has(chave), false);
+
+    const invalido = await restaurar({}, JSON.stringify({ ...comDayTrade, daytrade: [{ date: "x" }] }));
     assert.ok(invalido.el("status-backup").classes.has("error"));
 });

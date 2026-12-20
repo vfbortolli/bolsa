@@ -127,9 +127,9 @@ class OptionsTest(unittest.TestCase):
         self.assertTrue(self.client.get("/calculadora/").headers["Location"].endswith("/bolsa/calculadora.html"))
 
     @patch("app.processar_notas_pdf")
-    def test_note_import_route_returns_calculated_positions(self, processar):
+    def test_note_import_route_returns_extracted_trades(self, processar):
         processar.return_value = {
-            "positions": [{"ativo": "BBAS3", "precoMedio": 17.2, "quantidade": 100}],
+            "trades": [{"date": "2025-01-01", "ticker": "BBAS3"}],
             "notesCount": 1,
             "tradesCount": 1,
             "purchaseFees": 2.0,
@@ -142,7 +142,7 @@ class OptionsTest(unittest.TestCase):
             content_type="multipart/form-data",
         )
         self.assertEqual(response.status_code, 200)
-        self.assertEqual(response.json["positions"][0]["ativo"], "BBAS3")
+        self.assertEqual(response.json["trades"][0]["ticker"], "BBAS3")
 
     @patch("app.processar_notas_pdf")
     def test_note_import_route_surfaces_parser_errors(self, processar):
@@ -271,6 +271,27 @@ class OptionsTest(unittest.TestCase):
 
         self.assertEqual(response.status_code, 200)
         self.assertEqual(len(response.json["quotes"]), 1)
+
+    @patch("app.brapi_get")
+    def test_quote_route_skips_invalid_quote_and_keeps_the_others(self, get):
+        get.return_value = {
+            "results": [
+                {"requestedSymbol": "DEVA11", "symbol": "DEVA11", "data": {"regularMarketPrice": None}},
+                {
+                    "requestedSymbol": "BBAS3",
+                    "symbol": "BBAS3",
+                    "data": {
+                        "regularMarketPrice": 28.45,
+                        "regularMarketTime": "2026-12-07T20:00:00.000Z",
+                    },
+                },
+            ],
+        }
+
+        response = self.client.post("/api/carteira/cotacoes", json={"symbols": ["DEVA11", "BBAS3"]})
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual([item["requestedSymbol"] for item in response.json["quotes"]], ["BBAS3"])
 
     @patch("app.brapi_get")
     def test_quote_route_rejects_invalid_symbols_and_malformed_quotes(self, get):

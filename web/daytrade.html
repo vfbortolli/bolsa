@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#121214">
+    <title>Day trade | Bolsa</title>
+    <link rel="stylesheet" href="calculadora.css">
+    <link rel="stylesheet" href="carteira-dashboard.css">
+    <script defer src="daytrade.js"></script>
+    <script defer src="daytrade-pagina.js"></script>
+</head>
+<body>
+    <main class="container portfolio">
+        <nav class="site-nav" aria-label="Navegação principal">
+            <a href="index.html">Início</a>
+            <a href="carteira.html">Carteira</a>
+            <a href="historico.html">Histórico e notas</a>
+            <a href="daytrade.html" aria-current="page">Day trade</a>
+            <a href="calculadora.html">Calculadora</a>
+        </nav>
+        <header class="portfolio-header">
+            <div>
+                <p class="eyebrow">Controle de day trade</p>
+                <h1>Day trade</h1>
+                <p class="intro-copy">Resultado dos day trades em futuros (mini-índice, mini-dólar e outros), extraído da parte BM&amp;F das notas XP.</p>
+            </div>
+        </header>
+        <p id="erro-daytrade" class="simulation-error" role="alert" hidden></p>
+        <section class="notes-panel" id="sem-daytrade" hidden>
+            <h2>Nenhum day trade importado</h2>
+            <p>Importe as notas em <a href="historico.html">Histórico e notas</a>. Os day trades da parte BM&amp;F das notas aparecem aqui automaticamente. Notas importadas antes desta aba precisam ser importadas de novo.</p>
+        </section>
+        <section class="holdings-panel history-panel" aria-labelledby="titulo-mensal" id="painel-mensal" hidden>
+            <div class="section-heading">
+                <div>
+                    <h2 id="titulo-mensal">Resumo por mês</h2>
+                    <p>O resultado líquido desconta taxas e ISS. O prejuízo de day trade só compensa ganhos de day trade, em qualquer mês seguinte.</p>
+                </div>
+            </div>
+            <div class="table-wrap">
+                <table>
+                    <thead><tr><th scope="col">Mês</th><th scope="col">Pregões</th><th scope="col">Resultado bruto</th><th scope="col">Taxas e ISS</th><th scope="col">Resultado líquido</th><th scope="col">Prejuízo anterior</th><th scope="col">Base tributável</th><th scope="col">IR 20%</th><th scope="col">IRRF retido</th><th scope="col">Prejuízo a compensar</th></tr></thead>
+                    <tbody id="lista-mensal"></tbody>
+                </table>
+            </div>
+            <p class="help-text">O IR de day trade entra no mesmo DARF 6015 das operações comuns, que soma os dois impostos, desconta o IRRF retido (inclusive o de 1% do day trade) e só exige pagamento a partir de R$ 10; abaixo disso o valor passa para o mês seguinte. Calcule o valor do DARF em <a href="historico.html">Histórico e notas → Estimativa mensal de IR</a>. Valores são apenas uma estimativa; confirme com a <a href="https://www.gov.br/receitafederal/pt-br/assuntos/meu-imposto-de-renda/pagamento/renda-variavel" target="_blank" rel="noopener noreferrer">Receita Federal</a> ou profissional habilitado.</p>
+        </section>
+        <section class="holdings-panel history-panel" aria-labelledby="titulo-pregoes" id="painel-pregoes" hidden>
+            <div class="section-heading">
+                <div>
+                    <h2 id="titulo-pregoes">Pregões</h2>
+                    <p>O ajuste de cada operação é calculado pela B3 contra o preço de ajuste do dia; a soma dos ajustes é o resultado bruto do pregão.</p>
+                </div>
+                <div class="history-filters">
+                    <div><label for="filtro-mes">Mês</label><select id="filtro-mes"><option value="">Todos</option></select></div>
+                </div>
+            </div>
+            <div id="lista-pregoes" class="daytrade-days"></div>
+        </section>
+        <p class="privacy-note">Os day trades ficam salvos neste navegador e entram no backup de Histórico e notas. Só day trade em futuros é suportado; day trade de ações e operações de posição em futuros não são apurados.</p>
+    </main>
+</body>
+</html>

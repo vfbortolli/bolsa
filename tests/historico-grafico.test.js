@@ -54,7 +54,7 @@ function iniciarHistorico(operacoes) {
         addEventListener() {}
     };
     const codigo = fs.readFileSync(path.join(__dirname, "..", "web", "historico.js"), "utf8");
-    vm.runInNewContext(codigo, { document, window, Option: Opcao, Eventos: require("../web/eventos.js") });
+    vm.runInNewContext(codigo, { document, window, Option: Opcao, Eventos: require("../web/eventos.js"), DayTrade: require("../web/daytrade.js") });
     return (id) => document.getElementById(id);
 }
 
