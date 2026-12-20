@@ -618,6 +618,65 @@ details[open] > .panel-toggle::after {
     font-weight: 700;
 }
 
+.daytrade-days {
+    display: grid;
+    gap: 10px;
+}
+
+.daytrade-day {
+    background: var(--bg-color);
+    border: 1px solid var(--border);
+    border-radius: 5px;
+}
+
+.daytrade-day > summary {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px 14px;
+    align-items: baseline;
+    padding: 12px 14px;
+    cursor: pointer;
+}
+
+.daytrade-day > summary span {
+    color: var(--text-muted);
+    font-size: 13px;
+}
+
+.daytrade-day > summary .daytrade-net {
+    margin-left: auto;
+    font-weight: 700;
+}
+
+.daytrade-day > summary .daytrade-net.quote-positive {
+    color: var(--primary);
+}
+
+.daytrade-day > summary .daytrade-net.quote-negative {
+    color: var(--danger);
+}
+
+.daytrade-values {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+    gap: 12px;
+    padding: 4px 14px 14px;
+}
+
+.daytrade-values dt {
+    color: var(--text-muted);
+    font-size: 12px;
+}
+
+.daytrade-values dd {
+    margin-top: 4px;
+    font-weight: 700;
+}
+
+.daytrade-day .table-wrap {
+    padding: 0 14px 14px;
+}
+
 .simulation-error {
     margin-top: 12px;
     color: var(--danger);
